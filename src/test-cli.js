@@ -26,5 +26,12 @@ const back = fs.readFileSync(path.join(d, 'back', 'r-还原.md'), 'utf8');
 ok(/深圳市鹏城智造科技有限公司/.test(back) && /周慕言/.test(back) && /128\.6 亿元/.test(back) && /13812345678/.test(back), '还原不对：' + back);
 const scan = run(['scan', path.join(d, 'in', '纪要-鹏城智造.txt')]);
 ok(/周慕言|鹏城智造/.test(scan), 'scan 没列出内容');
+// 规则包 + 团队策略：命令行参数关不掉必选项
+execFileSync(process.execPath, ['-e', "const E=require(" + JSON.stringify(path.join(__dirname, 'engine.js')) + ");(async()=>{const a=E.createEngine();a.addWord('ORG','安特尔');require('fs').writeFileSync(" + JSON.stringify(path.join(d, 'p.json')) + ",await E.buildRulePack(a,{policy:{name:'投行部',require:['mask_org','mask_money'],numMode:'scale'}},'pw'))})()"]);
+fs.writeFileSync(path.join(d, 'pol.txt'), '安特尔营收 12.8 亿元\n');
+const polOut = run(['mask', path.join(d, 'pol.txt'), '-o', path.join(d, 'pout'), '--pack', path.join(d, 'p.json'), '--pack-pass', 'pw', '--money', 'keep']);
+ok(/团队策略/.test(polOut), '命令行没提示团队策略');
+const pm = fs.readFileSync(path.join(d, 'pout', 'pol.txt'), 'utf8');
+ok(!/安特尔|12\.8/.test(pm), '命令行策略没强制执行：' + pm);
 console.log(`\n命令行测试 通过 ${pass} / ${pass + fail}`);
 process.exit(fail ? 1 : 0);

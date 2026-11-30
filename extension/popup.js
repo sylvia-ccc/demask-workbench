@@ -6,7 +6,19 @@ async function refresh() {
   const s = await send({ cmd: 'state' });
   $('#proj').innerHTML = s.projects.map(p => `<option value="${p.id}"${p.current ? ' selected' : ''}>${esc(p.name)}（${p.entities}）</option>`).join('') || '<option>默认项目</option>';
   $('#preset').innerHTML = s.presets.map(p => `<option value="${p.k}">${esc(p.label)}</option>`).join('');
-  document.querySelectorAll('[data-k]').forEach(c => { c.checked = !!(s.opts || {})[c.dataset.k]; });
+  const pol = s.policy;
+  document.querySelectorAll('[data-k]').forEach(c => {
+    const lock = !!(pol && pol.require.indexOf(c.dataset.k) >= 0);
+    c.checked = lock || !!(s.opts || {})[c.dataset.k];
+    c.disabled = lock;
+    c.parentNode.title = lock ? '团队策略要求必须开启' : '';
+  });
+  const pe = $('#policy');
+  if (pol) {
+    const L = { mask_org: '企业', mask_person: '人名', mask_project: '项目', mask_money: '金额', mask_contact: '联系方式/证件', mask_equity: '股权', mask_pct: '比率', mask_public: '公共机构' };
+    pe.textContent = '团队策略「' + pol.name + '」生效中：' + [pol.require.length ? '必须脱敏 ' + pol.require.map(k => L[k] || k).join('、') : '', pol.numMode ? '金额统一处理' : '', pol.noVaultExport ? '不允许导出还原对照' : ''].filter(Boolean).join('；');
+    pe.hidden = false;
+  } else pe.hidden = true;
 }
 function esc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
@@ -44,8 +56,22 @@ $('#newProj').onclick = async () => { const n = prompt('项目名称（例如客
 $('#addNames').onclick = async () => { const r = await send({ cmd: 'addNames', text: $('#names').value }); $('#namesInfo').textContent = '已加入 ' + r.n + ' 个'; $('#names').value = ''; refresh(); };
 $('#applyPreset').onclick = async () => { const r = await send({ cmd: 'preset', key: $('#preset').value }); $('#presetInfo').textContent = r.err || ('已套用' + (r.rules ? '，新增 ' + r.rules + ' 条规则' : '')); refresh(); };
 document.querySelectorAll('[data-k]').forEach(c => c.onchange = () => send({ cmd: 'setOpt', k: c.dataset.k, v: c.checked }));
+// 弹窗里打开文件选择框，部分系统会把弹窗关掉：在弹窗里点"导入"时改为打开一个标签页
+const IN_TAB = location.hash === '#tab';
+if (IN_TAB) { document.body.classList.add('in-tab'); document.querySelector('.tab[data-t=set]').click(); }
+else document.querySelector('.filebtn').addEventListener('click', ev => { ev.preventDefault(); chrome.tabs.create({ url: chrome.runtime.getURL('popup.html#tab') }); window.close(); });
+$('#packFile').onchange = async ev => {
+  const f = ev.target.files[0]; ev.target.value = '';
+  if (!f) return;
+  const text = await f.text();
+  let r = await send({ cmd: 'importPack', text });
+  if (r.needPass) { const pass = prompt('这个规则包设了口令，请输入：'); if (!pass) return; r = await send({ cmd: 'importPack', text, pass }); }
+  $('#packInfo').textContent = r.err ? '导入失败：' + r.err : '已导入：企业 ' + r.n.ORG + '、人名 ' + r.n.PERSON + '、规则 ' + r.n.rules + (r.n.policy ? '；团队策略已生效' : '');
+  refresh();
+};
 $('#exportVault').onclick = async () => {
   const r = await send({ cmd: 'exportVault' });
+  if (r.err) return alert(r.err);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([r.json], { type: 'application/json' }));
   a.download = '还原对照-' + new Date().toISOString().slice(0, 10) + '.json'; a.click();

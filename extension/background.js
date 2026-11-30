@@ -158,7 +158,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         if (!tab) return { ok: false };
         try { return { ok: !!(await run(tab.id, pagePut, [msg.text, '已插入脱敏后的内容'])) }; } catch (err) { return { ok: false, err: String(err && err.message || err) }; }
       }
-      case 'state': return { projects: e.listProjects(), current: e.currentProject(), opts, presets: Object.keys(DemaskEngine.PRESETS).map(k => ({ k, label: DemaskEngine.PRESETS[k].label })), dictN: ((e.getDict().ORG || []).length + (e.getDict().PERSON || []).length) };
+      case 'state': return { projects: e.listProjects(), current: e.currentProject(), opts, policy: e.getPolicy ? e.getPolicy() : null, presets: Object.keys(DemaskEngine.PRESETS).map(k => ({ k, label: DemaskEngine.PRESETS[k].label })), dictN: ((e.getDict().ORG || []).length + (e.getDict().PERSON || []).length) };
       case 'newProject': e.newProject(msg.name); await flushNow(); return { ok: true };
       case 'switchProject': e.switchProject(msg.id); await flushNow(); return { ok: true };
       case 'addNames': {
@@ -184,6 +184,14 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         return { ok: true };
       }
       case 'exportVault': return { json: e.exportVault() };
+      case 'importPack': {
+        let pack;
+        try { pack = await DemaskEngine.parseRulePack(String(msg.text || ''), msg.pass || ''); }
+        catch (err) { return { err: err.message, needPass: !!err.needPass }; }
+        const n = DemaskEngine.applyRulePack(e, pack);
+        await flushNow();
+        return { n, name: pack.name };
+      }
       default: return { err: 'unknown' };
     }
   })().then(reply, err => reply({ err: String(err && err.message || err) }));

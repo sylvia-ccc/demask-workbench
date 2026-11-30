@@ -49,7 +49,10 @@
       <label><input type="checkbox" data-k="mask_pct"> 其他比率</label>
       <label><input type="checkbox" data-k="date_shift"> 日期平移（实验）</label>
     </div>
+    <label class="lbl">团队规则包（管理员下发的名单、规则和统一策略）</label>
+    <div class="row"><label class="filebtn">导入规则包<input type="file" id="packFile" accept=".json,.demask" hidden></label><span id="packInfo" class="muted"></span></div>
     <div class="row"><button id="newProj">新建项目</button><button id="exportVault">导出还原对照</button></div>
+    <p id="policy" class="policy" hidden></p>
     <p class="hint">还原对照只存在这台电脑的浏览器里。换电脑或清除浏览器数据前，请先导出。</p>
   </section>
   <script src="popup.js"></script>

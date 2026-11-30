@@ -111,6 +111,9 @@
   .chip .box{width:13px;height:13px;border:1.5px solid #c3cad4;border-radius:4px;display:flex;
     align-items:center;justify-content:center;transition:.15s}
   .chip.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+  .chip.locked{cursor:not-allowed;opacity:.85}
+  .chip.locked::after{content:"锁";font-size:10px;margin-left:4px;color:var(--faint)}
+  .policy-bar{font-size:12px;color:#7a4b00;background:#fff6e0;border:1px solid #f1d9a6;border-radius:6px;padding:5px 9px;margin:0 0 8px}
   .chip.on .box{background:var(--accent);border-color:var(--accent)}
   .chip.on .box::after{content:"";width:6px;height:3px;border-left:1.6px solid #fff;
     border-bottom:1.6px solid #fff;transform:rotate(-45deg) translateY(-1px)}
@@ -315,7 +318,7 @@
     脱敏工作台
   </div>
   <span class="tag">离线单文件 · 不联网</span>
-  <span class="ver" id="ver">v2.12</span>
+  <span class="ver" id="ver">v2.13</span>
   <div class="spacer"></div>
   <div class="proj">
     <div class="proj-btn" id="projBtn" title="切换项目：每个项目一套独立的映射">
@@ -530,6 +533,12 @@
           <details style="margin-top:6px;font-size:12px">
             <summary style="cursor:pointer;color:var(--accent-2)">规则包：团队共用一套名单和规则</summary>
             <div style="color:var(--muted);margin:6px 0;line-height:1.7">把当前的客户名单、自定义规则、放行和忽略名单打成一个文件，发给同事导入即可。名单本身是敏感信息，建议设口令。</div>
+            <div style="margin:4px 0 8px;line-height:1.9">
+              <label><input type="checkbox" id="polRequire"> 附带统一策略：把当前打开的识别范围设为必选（同事导入后不能关闭）</label><br>
+              <label><input type="checkbox" id="polNum"> 统一金额处理方式（当前设置；不允许"金额原样"）</label><br>
+              <label><input type="checkbox" id="polNoVault"> 禁止同事导出还原对照</label><br>
+              <label><input type="checkbox" id="polReplace"> 用这份策略替换同事已有的策略（默认只收紧、不放宽）</label>
+            </div>
             <div style="display:flex;gap:6px;align-items:center">
               <button class="btn" id="btnPackOut">导出规则包</button>
               <label class="btn" style="cursor:pointer">导入规则包<input type="file" id="packFile" accept=".json,.demask" style="display:none"></label>
@@ -707,7 +716,7 @@
 
 <div class="toast" id="toast"></div>
 
-<script>/* 引擎内联于 2026-11-29 */
+<script>/* 引擎内联于 2026-11-30 */
 /* ==========================================================================
    内置行业词库（金融 / 咨询）
    --------------------------------------------------------------------------
@@ -5100,8 +5109,16 @@ function luhnOk(d) {
       memCache = { v: vault, n: n, m: m };
       return m;
     }
+    const POLICY_STORE = 'demask.policy.v1';
+    let policy = null;
+    try { policy = store ? sanitizePolicy(JSON.parse(store.getItem(POLICY_STORE) || 'null')) : null; } catch (e) { policy = null; }
+    function setPolicy(p) {
+      policy = sanitizePolicy(p);
+      if (store) { try { if (policy) store.setItem(POLICY_STORE, JSON.stringify(policy)); else if (store.removeItem) store.removeItem(POLICY_STORE); } catch (e) { } }
+      return policy;
+    }
     function mask(text, opts) {
-      const o = Object.assign({}, DEFAULT_OPTS, sessionOpts || {}, opts || {});
+      const o = applyPolicyToOpts(policy, Object.assign({}, DEFAULT_OPTS, sessionOpts || {}, opts || {}));
       if (!o.num_factor || o.num_factor === 'auto') o.num_factor = sessionFactor();
       if (o.num_mode === 'scale' && !o.fast) vault.usedFactor = o.num_factor;     // 还原 AI 推算的新数字时要用同一个系数
       let spans = [];
@@ -5692,6 +5709,7 @@ function luhnOk(d) {
       save();
     }
     function exportVault() {
+      if (policy && policy.noVaultExport) throw new Error('团队策略「' + policy.name + '」不允许导出还原对照');
       return JSON.stringify({ map: vault.map, num: vault.num, numRaw: vault.numRaw || {}, unit: vault.unit || {}, dict, created: vault.created, factor: vault.factor, usedFactor: vault.usedFactor || null, dates: vault.dates || {}, dateShift: vault.dateShift || null }, null, 1);
     }
     function importVault(json) {
@@ -5708,6 +5726,7 @@ function luhnOk(d) {
 
     return {
       mask, restore, riskScan, setOpts, flushSave,
+      getPolicy: () => (policy ? JSON.parse(JSON.stringify(policy)) : null), setPolicy,
       lastRestoreStats: () => lastRestore,
       addWord, removeWord, reset, exportVault, importVault, listVault,
       getDict: () => dict,
@@ -6643,6 +6662,51 @@ function luhnOk(d) {
     const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
     return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: salt, iterations: 200000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
   }
+  /* ---- 团队统一策略：管理员随规则包下发，员工端（网页 / 命令行 / 扩展）强制执行 ----
+     这是防止误操作的护栏，不是防篡改：能改本机浏览器数据的人仍可绕过，制度上需配合审计 */
+  const POLICY_KEYS = ['mask_org', 'mask_person', 'mask_project', 'mask_money', 'mask_contact', 'mask_equity', 'mask_pct', 'mask_public'];
+  function sanitizePolicy(p) {
+    if (!p || typeof p !== 'object') return null;
+    const req = Array.isArray(p.require) ? p.require.filter(k => POLICY_KEYS.indexOf(k) >= 0) : [];
+    const out = {
+      name: String(p.name || '团队策略').slice(0, 40),
+      require: Array.from(new Set(req)),
+      numMode: /^(?:scale|bucket|hash)$/.test(p.numMode || '') ? p.numMode : null,
+      noVaultExport: p.noVaultExport === true,
+      replace: p.replace === true,
+      updated: typeof p.updated === 'string' ? p.updated.slice(0, 40) : ''
+    };
+    if (!out.require.length && !out.numMode && !out.noVaultExport) return null;
+    return out;
+  }
+  const POLICY_TYPES = { mask_org: ['ORG'], mask_public: ['ORG'], mask_person: ['PERSON'], mask_project: ['PROJECT'], mask_money: ['MONEY'], mask_pct: ['PCT'], mask_equity: ['PCT'],
+    mask_contact: ['PHONE', 'IDCARD', 'BANK', 'EMAIL', 'ADDR', 'SECRET', 'USCC', 'IP', 'URL', 'PLATE', 'TICKER', 'CONTRACT', 'INVOICE', 'ACCOUNT', 'BIRTH', 'DEVICE', 'CASE', 'SECURITY'] };
+  function policyLockedTypes(policy) {
+    const t = new Set();
+    if (policy) for (const k of policy.require) for (const x of (POLICY_TYPES[k] || [])) t.add(x);
+    return t;
+  }
+  function applyPolicyToOpts(policy, o) {
+    if (!policy) return o;
+    for (const k of policy.require) o[k] = true;
+    if (policy.numMode) o.num_mode = policy.numMode;
+    if (o.num_mode === 'scale' && policy.numMode === 'scale' && typeof o.num_factor === 'number' && (o.num_factor > 0.8 || o.num_factor < 0.2)) o.num_factor = 'auto';
+    const locked = policyLockedTypes(policy);
+    if (locked.size && Array.isArray(o.exclude)) o.exclude = o.exclude.filter(x => !locked.has(String(x).split(':')[0]));
+    return o;
+  }
+  // 再导入规则包时：策略只收紧不放宽（除非管理员在新包里明确选择"替换"）
+  function mergePolicy(oldP, newP) {
+    if (!oldP || !newP || newP.replace) return newP;
+    return sanitizePolicy({
+      name: newP.name,
+      require: Array.from(new Set(oldP.require.concat(newP.require))),
+      numMode: newP.numMode || oldP.numMode,
+      noVaultExport: oldP.noVaultExport || newP.noVaultExport,
+      updated: newP.updated
+    });
+  }
+
   async function buildRulePack(eng, extra, pass) {
     const dict = eng.getDict();
     const body = {
@@ -6651,6 +6715,8 @@ function luhnOk(d) {
       rules: eng.listRules().map(r => ({ name: r.name, pattern: r.pattern, type: r.type, flags: r.flags })),
       exclude: (extra && extra.exclude) || [], ignore: (extra && extra.ignore) || []
     };
+    const pol = sanitizePolicy(extra && extra.policy);
+    if (pol) { pol.updated = pol.updated || new Date().toISOString(); body.policy = pol; }
     const json = JSON.stringify(body);
     if (!pass) return JSON.stringify(body, null, 1);
     const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
@@ -6673,7 +6739,8 @@ function luhnOk(d) {
       name: String(d.name || ''), created: String(d.created || ''),
       dict: { ORG: clean(d.dict && d.dict.ORG), PERSON: clean(d.dict && d.dict.PERSON), PROJECT: clean(d.dict && d.dict.PROJECT) },
       rules: Array.isArray(d.rules) ? d.rules.filter(r => r && typeof r.pattern === 'string' && r.pattern.length <= 300 && typeof r.type === 'string' && Object.prototype.hasOwnProperty.call(TYPES, r.type)).map(r => ({ name: String(r.name || '自定义').slice(0, 40), pattern: r.pattern, type: r.type, flags: String(r.flags || 'g').replace(/[^gimsuy]/g, '') })).slice(0, 30) : [],
-      exclude: clean(d.exclude), ignore: clean(d.ignore)
+      exclude: clean(d.exclude), ignore: clean(d.ignore),
+      policy: sanitizePolicy(d.policy)
     };
   }
   // 合并进当前项目：已有的不重复加，返回新增数量
@@ -6686,6 +6753,7 @@ function luhnOk(d) {
       if (have.has(r.pattern + '\u0001' + r.type)) continue;
       try { eng.addRule(r.name, r.pattern, r.type, r.flags); n.rules++; } catch (e) { /* 正则不合法或超过上限：跳过 */ }
     }
+    if (pack.policy && eng.setPolicy) { const merged = eng.setPolicy(mergePolicy(eng.getPolicy(), pack.policy)); n.policy = merged ? merged.name : ''; }
     if (eng.flushSave) eng.flushSave();
     return n;
   }
@@ -6921,7 +6989,7 @@ function luhnOk(d) {
   }
 
   return {
-    TYPES, createEngine, DEFAULT_OPTS, extractText, maskOfficeFile, writeZip, LEX, deriveAliases, isPublicOrg, finClass, FIN_CLASS_LABEL, PRESETS, applyPreset,
+    TYPES, createEngine, DEFAULT_OPTS, extractText, maskOfficeFile, writeZip, LEX, deriveAliases, isPublicOrg, finClass, FIN_CLASS_LABEL, PRESETS, applyPreset, sanitizePolicy, applyPolicyToOpts, POLICY_KEYS, policyLockedTypes, mergePolicy,
     buildRulePack, parseRulePack, applyRulePack,
     // 供测试使用
     _internal: { detectMoney, detectOrgs, detectPersons, detectFinRows, detectTables, resolveOverlaps, scaleAmount, detectLexicon, detectCodename, propagateNamed, detectRegex, detectDocNo, detectOrgList, detectEquity }
@@ -7135,6 +7203,7 @@ function renderEntities() {
   tb.querySelectorAll('[data-ex]').forEach(b => {
     b.onclick = () => {
       const k = b.dataset.ex;
+      if (DemaskEngine.policyLockedTypes(eng.getPolicy()).has(String(k).split(':')[0])) return toast('团队策略要求这类信息必须脱敏，不能放行');
       const i = state.opts.exclude.indexOf(k);
       if (i >= 0) state.opts.exclude.splice(i, 1); else state.opts.exclude.push(k);
       saveLocalPrefs();
@@ -7262,6 +7331,7 @@ function renderVault() {
 /* ---------------- 设置 ---------------- */
 $$('#scopeChips .chip').forEach(c => {
   c.onclick = () => {
+    if (c.classList.contains('locked')) return toast('团队策略要求必须开启');
     c.classList.toggle('on');
     state.opts[c.dataset.k] = c.classList.contains('on');
     state.lastInput = ''; runMask(); syncHint();
@@ -7418,12 +7488,52 @@ $('#btnClearAudit').onclick = () => {
   };
 })();
 
+/* ---------------- 团队策略 ---------------- */
+const POL_LABEL = { mask_org: '企业/机构', mask_person: '人名', mask_project: '项目代号', mask_money: '金额', mask_contact: '联系方式/证件', mask_equity: '股权比例', mask_pct: '其他比率', mask_public: '公共机构' };
+function policyText(p) {
+  const a = [];
+  if (p.require && p.require.length) a.push('必须脱敏 ' + p.require.map(k => POL_LABEL[k] || k).join('、'));
+  if (p.numMode) a.push('金额统一为' + ({ scale: '等比缩放', bucket: '区间化', hash: '等长乱数' }[p.numMode] || p.numMode));
+  if (p.noVaultExport) a.push('不允许导出还原对照');
+  return a.join('；');
+}
+function applyPolicyUI() {
+  const p = eng.getPolicy ? eng.getPolicy() : null;
+  $$('#scopeChips .chip').forEach(c => {
+    const lock = !!(p && p.require.indexOf(c.dataset.k) >= 0);
+    c.classList.toggle('locked', lock);
+    if (lock) { c.classList.add('on'); state.opts[c.dataset.k] = true; c.title = '团队策略「' + p.name + '」要求必须开启'; }
+    else if (/^团队策略/.test(c.title || '')) c.title = '';
+  });
+  const nm = $('#numMode');
+  if (nm) {
+    if (p && p.numMode) { nm.value = p.numMode; state.opts.num_mode = p.numMode; nm.disabled = true; nm.title = '团队策略统一设置'; const fw = $('#factorWrap'); if (fw) fw.style.display = p.numMode === 'scale' ? '' : 'none'; }
+    else { nm.disabled = false; nm.title = ''; }
+  }
+  let bar = $('#policyBar');
+  if (p) {
+    if (!bar) { bar = document.createElement('div'); bar.id = 'policyBar'; bar.className = 'policy-bar'; const sc = $('#scopeChips'); sc.parentNode.insertBefore(bar, sc); }
+    bar.textContent = '已启用团队策略「' + p.name + '」：' + policyText(p);
+  } else if (bar) bar.remove();
+}
+applyPolicyUI();
+
 /* ---------------- 规则包 ---------------- */
 $('#btnPackOut').onclick = async () => {
   const pass = prompt('给规则包设一个口令（同事导入时需要输入）。\n不设口令直接点确定（名单会以明文保存）：', '');
   if (pass === null) return;
   try {
-    const txt = await DemaskEngine.buildRulePack(eng, { exclude: state.opts.exclude || [], ignore: state.opts.ignore_suspects || [] }, pass || '');
+    let policy = null;
+    if ($('#polRequire').checked || $('#polNum').checked || $('#polNoVault').checked) {
+      policy = {
+        name: (eng.currentProject().name || '团队') + ' 策略',
+        require: $('#polRequire').checked ? DemaskEngine.POLICY_KEYS.filter(k => state.opts[k]) : [],
+        numMode: $('#polNum').checked && state.opts.num_mode !== 'keep' ? state.opts.num_mode : null,
+        noVaultExport: $('#polNoVault').checked,
+        replace: $('#polReplace').checked
+      };
+    }
+    const txt = await DemaskEngine.buildRulePack(eng, { exclude: state.opts.exclude || [], ignore: state.opts.ignore_suspects || [], policy: policy }, pass || '');
     const name = '规则包-' + maskFileName(eng.currentProject().name) + '-' + new Date().toISOString().slice(0, 10) + '.demask.json';
     download(name, txt, 'application/json');
     toast('已导出规则包' + (pass ? '（已加密）' : '（未加密，请妥善保管）'));
@@ -7445,13 +7555,14 @@ $('#packFile').onchange = async e => {
   const sample = arr => arr.slice(0, 6).join('、') + (arr.length > 6 ? '……' : '');
   const msg = '规则包「' + (pack.name || '未命名') + '」包含：企业 ' + d.ORG.length + ' 个、人名 ' + d.PERSON.length + ' 个、项目 ' + d.PROJECT.length + ' 个、自定义规则 ' + pack.rules.length + ' 条、放行 ' + pack.exclude.length + ' 个、忽略 ' + pack.ignore.length + ' 个。' +
     (d.ORG.length ? '\n企业：' + sample(d.ORG) : '') + (pack.exclude.length ? '\n放行（这些词不会被脱敏）：' + sample(pack.exclude) : '') +
+    (pack.policy ? '\n\n附带团队策略「' + pack.policy.name + '」：' + policyText(pack.policy) + '。导入后在本机生效。' : '') +
     '\n合并到当前项目「' + eng.currentProject().name + '」？已有的不会重复添加。';
   if (!confirm(msg)) return;
   const n = DemaskEngine.applyRulePack(eng, pack);
   state.opts.exclude = Array.from(new Set((state.opts.exclude || []).concat(pack.exclude)));
   state.opts.ignore_suspects = Array.from(new Set((state.opts.ignore_suspects || []).concat(pack.ignore)));
-  saveLocalPrefs(); renderDict(); renderRules(); state.lastInput = ''; runMask();
-  toast('已合并：新增企业 ' + n.ORG + '、人名 ' + n.PERSON + '、项目 ' + n.PROJECT + '、规则 ' + n.rules);
+  saveLocalPrefs(); renderDict(); renderRules(); applyPolicyUI(); state.lastInput = ''; runMask(); syncHint();
+  toast('已合并：新增企业 ' + n.ORG + '、人名 ' + n.PERSON + '、项目 ' + n.PROJECT + '、规则 ' + n.rules + (n.policy ? '；已启用团队策略「' + n.policy + '」' : ''));
 };
 
 /* ---------------- 自定义规则 ---------------- */
@@ -8145,7 +8256,9 @@ $('#btnCopyRestore').onclick = async () => {
 
 /* ---------------- 映射库 ---------------- */
 $('#btnExport').onclick = () => {
-  const blob = new Blob([eng.exportVault()], { type: 'application/json' });
+  let json;
+  try { json = eng.exportVault(); } catch (e) { return toast(e.message); }
+  const blob = new Blob([json], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = '脱敏映射-' + new Date().toISOString().slice(0, 10) + '.json';
@@ -8228,7 +8341,7 @@ function renderProjects() {
 }
 
 function afterProjectChange() {
-  loadLocalPrefs();
+  loadLocalPrefs(); applyPolicyUI();
   renderLexChips(); renderRules(); renderVault(); renderDict();
 
   // 换项目时清空正文：上一个项目的文档如果留在输入框里，
@@ -8341,7 +8454,7 @@ const SAMPLE = `华润万佳商业集团 2026 年全渠道增长战略（讨论�
 })();
 
 /* ---------------- 启动 ---------------- */
-renderDict(); renderProjects(); loadLocalPrefs(); renderLexChips(); renderRules(); renderAudit(); syncHint(); refreshEncState();
+renderDict(); renderProjects(); loadLocalPrefs(); applyPolicyUI(); renderLexChips(); renderRules(); renderAudit(); syncHint(); refreshEncState();
 if (eng.isLocked()) {
   $('#lockModal').classList.add('on');
   setTimeout(() => $('#lockPw').focus(), 100);

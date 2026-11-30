@@ -111,6 +111,9 @@
   .chip .box{width:13px;height:13px;border:1.5px solid #c3cad4;border-radius:4px;display:flex;
     align-items:center;justify-content:center;transition:.15s}
   .chip.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+  .chip.locked{cursor:not-allowed;opacity:.85}
+  .chip.locked::after{content:"锁";font-size:10px;margin-left:4px;color:var(--faint)}
+  .policy-bar{font-size:12px;color:#7a4b00;background:#fff6e0;border:1px solid #f1d9a6;border-radius:6px;padding:5px 9px;margin:0 0 8px}
   .chip.on .box{background:var(--accent);border-color:var(--accent)}
   .chip.on .box::after{content:"";width:6px;height:3px;border-left:1.6px solid #fff;
     border-bottom:1.6px solid #fff;transform:rotate(-45deg) translateY(-1px)}
@@ -530,6 +533,12 @@
           <details style="margin-top:6px;font-size:12px">
             <summary style="cursor:pointer;color:var(--accent-2)">规则包：团队共用一套名单和规则</summary>
             <div style="color:var(--muted);margin:6px 0;line-height:1.7">把当前的客户名单、自定义规则、放行和忽略名单打成一个文件，发给同事导入即可。名单本身是敏感信息，建议设口令。</div>
+            <div style="margin:4px 0 8px;line-height:1.9">
+              <label><input type="checkbox" id="polRequire"> 附带统一策略：把当前打开的识别范围设为必选（同事导入后不能关闭）</label><br>
+              <label><input type="checkbox" id="polNum"> 统一金额处理方式（当前设置；不允许"金额原样"）</label><br>
+              <label><input type="checkbox" id="polNoVault"> 禁止同事导出还原对照</label><br>
+              <label><input type="checkbox" id="polReplace"> 用这份策略替换同事已有的策略（默认只收紧、不放宽）</label>
+            </div>
             <div style="display:flex;gap:6px;align-items:center">
               <button class="btn" id="btnPackOut">导出规则包</button>
               <label class="btn" style="cursor:pointer">导入规则包<input type="file" id="packFile" accept=".json,.demask" style="display:none"></label>
@@ -915,6 +924,7 @@ function renderEntities() {
   tb.querySelectorAll('[data-ex]').forEach(b => {
     b.onclick = () => {
       const k = b.dataset.ex;
+      if (DemaskEngine.policyLockedTypes(eng.getPolicy()).has(String(k).split(':')[0])) return toast('团队策略要求这类信息必须脱敏，不能放行');
       const i = state.opts.exclude.indexOf(k);
       if (i >= 0) state.opts.exclude.splice(i, 1); else state.opts.exclude.push(k);
       saveLocalPrefs();
@@ -1042,6 +1052,7 @@ function renderVault() {
 /* ---------------- 设置 ---------------- */
 $$('#scopeChips .chip').forEach(c => {
   c.onclick = () => {
+    if (c.classList.contains('locked')) return toast('团队策略要求必须开启');
     c.classList.toggle('on');
     state.opts[c.dataset.k] = c.classList.contains('on');
     state.lastInput = ''; runMask(); syncHint();
@@ -1198,12 +1209,52 @@ $('#btnClearAudit').onclick = () => {
   };
 })();
 
+/* ---------------- 团队策略 ---------------- */
+const POL_LABEL = { mask_org: '企业/机构', mask_person: '人名', mask_project: '项目代号', mask_money: '金额', mask_contact: '联系方式/证件', mask_equity: '股权比例', mask_pct: '其他比率', mask_public: '公共机构' };
+function policyText(p) {
+  const a = [];
+  if (p.require && p.require.length) a.push('必须脱敏 ' + p.require.map(k => POL_LABEL[k] || k).join('、'));
+  if (p.numMode) a.push('金额统一为' + ({ scale: '等比缩放', bucket: '区间化', hash: '等长乱数' }[p.numMode] || p.numMode));
+  if (p.noVaultExport) a.push('不允许导出还原对照');
+  return a.join('；');
+}
+function applyPolicyUI() {
+  const p = eng.getPolicy ? eng.getPolicy() : null;
+  $$('#scopeChips .chip').forEach(c => {
+    const lock = !!(p && p.require.indexOf(c.dataset.k) >= 0);
+    c.classList.toggle('locked', lock);
+    if (lock) { c.classList.add('on'); state.opts[c.dataset.k] = true; c.title = '团队策略「' + p.name + '」要求必须开启'; }
+    else if (/^团队策略/.test(c.title || '')) c.title = '';
+  });
+  const nm = $('#numMode');
+  if (nm) {
+    if (p && p.numMode) { nm.value = p.numMode; state.opts.num_mode = p.numMode; nm.disabled = true; nm.title = '团队策略统一设置'; const fw = $('#factorWrap'); if (fw) fw.style.display = p.numMode === 'scale' ? '' : 'none'; }
+    else { nm.disabled = false; nm.title = ''; }
+  }
+  let bar = $('#policyBar');
+  if (p) {
+    if (!bar) { bar = document.createElement('div'); bar.id = 'policyBar'; bar.className = 'policy-bar'; const sc = $('#scopeChips'); sc.parentNode.insertBefore(bar, sc); }
+    bar.textContent = '已启用团队策略「' + p.name + '」：' + policyText(p);
+  } else if (bar) bar.remove();
+}
+applyPolicyUI();
+
 /* ---------------- 规则包 ---------------- */
 $('#btnPackOut').onclick = async () => {
   const pass = prompt('给规则包设一个口令（同事导入时需要输入）。\n不设口令直接点确定（名单会以明文保存）：', '');
   if (pass === null) return;
   try {
-    const txt = await DemaskEngine.buildRulePack(eng, { exclude: state.opts.exclude || [], ignore: state.opts.ignore_suspects || [] }, pass || '');
+    let policy = null;
+    if ($('#polRequire').checked || $('#polNum').checked || $('#polNoVault').checked) {
+      policy = {
+        name: (eng.currentProject().name || '团队') + ' 策略',
+        require: $('#polRequire').checked ? DemaskEngine.POLICY_KEYS.filter(k => state.opts[k]) : [],
+        numMode: $('#polNum').checked && state.opts.num_mode !== 'keep' ? state.opts.num_mode : null,
+        noVaultExport: $('#polNoVault').checked,
+        replace: $('#polReplace').checked
+      };
+    }
+    const txt = await DemaskEngine.buildRulePack(eng, { exclude: state.opts.exclude || [], ignore: state.opts.ignore_suspects || [], policy: policy }, pass || '');
     const name = '规则包-' + maskFileName(eng.currentProject().name) + '-' + new Date().toISOString().slice(0, 10) + '.demask.json';
     download(name, txt, 'application/json');
     toast('已导出规则包' + (pass ? '（已加密）' : '（未加密，请妥善保管）'));
@@ -1225,13 +1276,14 @@ $('#packFile').onchange = async e => {
   const sample = arr => arr.slice(0, 6).join('、') + (arr.length > 6 ? '……' : '');
   const msg = '规则包「' + (pack.name || '未命名') + '」包含：企业 ' + d.ORG.length + ' 个、人名 ' + d.PERSON.length + ' 个、项目 ' + d.PROJECT.length + ' 个、自定义规则 ' + pack.rules.length + ' 条、放行 ' + pack.exclude.length + ' 个、忽略 ' + pack.ignore.length + ' 个。' +
     (d.ORG.length ? '\n企业：' + sample(d.ORG) : '') + (pack.exclude.length ? '\n放行（这些词不会被脱敏）：' + sample(pack.exclude) : '') +
+    (pack.policy ? '\n\n附带团队策略「' + pack.policy.name + '」：' + policyText(pack.policy) + '。导入后在本机生效。' : '') +
     '\n合并到当前项目「' + eng.currentProject().name + '」？已有的不会重复添加。';
   if (!confirm(msg)) return;
   const n = DemaskEngine.applyRulePack(eng, pack);
   state.opts.exclude = Array.from(new Set((state.opts.exclude || []).concat(pack.exclude)));
   state.opts.ignore_suspects = Array.from(new Set((state.opts.ignore_suspects || []).concat(pack.ignore)));
-  saveLocalPrefs(); renderDict(); renderRules(); state.lastInput = ''; runMask();
-  toast('已合并：新增企业 ' + n.ORG + '、人名 ' + n.PERSON + '、项目 ' + n.PROJECT + '、规则 ' + n.rules);
+  saveLocalPrefs(); renderDict(); renderRules(); applyPolicyUI(); state.lastInput = ''; runMask(); syncHint();
+  toast('已合并：新增企业 ' + n.ORG + '、人名 ' + n.PERSON + '、项目 ' + n.PROJECT + '、规则 ' + n.rules + (n.policy ? '；已启用团队策略「' + n.policy + '」' : ''));
 };
 
 /* ---------------- 自定义规则 ---------------- */
@@ -1925,7 +1977,9 @@ $('#btnCopyRestore').onclick = async () => {
 
 /* ---------------- 映射库 ---------------- */
 $('#btnExport').onclick = () => {
-  const blob = new Blob([eng.exportVault()], { type: 'application/json' });
+  let json;
+  try { json = eng.exportVault(); } catch (e) { return toast(e.message); }
+  const blob = new Blob([json], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = '脱敏映射-' + new Date().toISOString().slice(0, 10) + '.json';
@@ -2008,7 +2062,7 @@ function renderProjects() {
 }
 
 function afterProjectChange() {
-  loadLocalPrefs();
+  loadLocalPrefs(); applyPolicyUI();
   renderLexChips(); renderRules(); renderVault(); renderDict();
 
   // 换项目时清空正文：上一个项目的文档如果留在输入框里，
@@ -2121,7 +2175,7 @@ const SAMPLE = `华润万佳商业集团 2026 年全渠道增长战略（讨论�
 })();
 
 /* ---------------- 启动 ---------------- */
-renderDict(); renderProjects(); loadLocalPrefs(); renderLexChips(); renderRules(); renderAudit(); syncHint(); refreshEncState();
+renderDict(); renderProjects(); loadLocalPrefs(); applyPolicyUI(); renderLexChips(); renderRules(); renderAudit(); syncHint(); refreshEncState();
 if (eng.isLocked()) {
   $('#lockModal').classList.add('on');
   setTimeout(() => $('#lockPw').focus(), 100);

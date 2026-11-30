@@ -196,6 +196,36 @@ const ok = (c, m) => { if (c) pass++; else { fail++; console.log('✗ ' + m); } 
     for (const t of ['顾问李建和，', '对接人王大为。']) ok(!/和，|为。/.test(E.createEngine().mask(t, {}).masked), '三字名漏尾字：' + E.createEngine().mask(t, {}).masked);
   }
 
+  // ---- v2.13 团队策略 ----
+  {
+    const admin = E.createEngine(); admin.addWord('ORG', '鹏城智造');
+    const txt = await E.buildRulePack(admin, { policy: { name: '投行部', require: ['mask_org', 'mask_money', 'mask_public', '__proto__'], numMode: 'scale', noVaultExport: true } }, '口令');
+    const p = await E.parseRulePack(txt, '口令');
+    ok(p.policy && p.policy.require.join() === 'mask_org,mask_money,mask_public' && p.policy.numMode === 'scale', '策略解析不对：' + JSON.stringify(p.policy));
+    const mem = {}; const st = { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } };
+    const u = E.createEngine(st); const n = E.applyRulePack(u, p);
+    ok(n.policy === '投行部', '策略没有生效');
+    const m = u.mask('鹏城智造营收 12.8 亿元，毕业于北京大学', { mask_org: false, mask_money: false, num_mode: 'keep' }).masked;
+    ok(!/鹏城智造|12\.8|北京大学/.test(m), '策略没有强制执行：' + m);
+    let blocked = false; try { u.exportVault(); } catch (e) { blocked = /不允许导出/.test(e.message); }
+    ok(blocked, '策略禁止导出还原对照没生效');
+    ok(E.createEngine(st).getPolicy().name === '投行部', '策略重启后丢失');
+    ok(E.sanitizePolicy({ require: [], numMode: 'keep' }) === null, '空策略应当为 null');
+    const plain = await E.parseRulePack(await E.buildRulePack(admin, {}));
+    ok(!plain.policy, '没勾选策略时不应带策略');
+    const v = E.createEngine(); v.setPolicy({ require: ['mask_person'] }); v.setPolicy(null); ok(v.getPolicy() === null, '策略无法清除');
+    // 核查反例：放行、缩放系数、弱策略覆盖
+    const w = E.createEngine(); w.setPolicy({ name: '强', require: ['mask_org', 'mask_money'], numMode: 'scale', noVaultExport: true });
+    const wm = w.mask('华润万佳商业集团有限公司营收 1,234.5 万元', { exclude: ['ORG:华润万佳商业集团有限公司'], num_factor: 1 }).masked;
+    ok(!/华润万佳|1,234\.5/.test(wm), '放行或系数绕过了策略：' + wm);
+    const empty = { dict: { ORG: [], PERSON: [], PROJECT: [] }, rules: [], exclude: [], ignore: [] };
+    E.applyRulePack(w, Object.assign({}, empty, { policy: E.sanitizePolicy({ name: '弱', require: ['mask_person'] }) }));
+    ok(w.getPolicy().noVaultExport && w.getPolicy().require.indexOf('mask_money') >= 0 && w.getPolicy().require.indexOf('mask_person') >= 0, '弱策略把强策略放宽了：' + JSON.stringify(w.getPolicy()));
+    E.applyRulePack(w, Object.assign({}, empty, { policy: E.sanitizePolicy({ name: '放宽', require: ['mask_org'], replace: true }) }));
+    ok(!w.getPolicy().noVaultExport && w.getPolicy().require.join() === 'mask_org', '管理员明确替换时应允许放宽');
+    ok(E.sanitizePolicy({ require: ['mask_org'], noVaultExport: 'false' }).noVaultExport === false, '字符串 false 被当成 true');
+  }
+
   // ---- 规则包 ----
   {
     const a = E.createEngine();

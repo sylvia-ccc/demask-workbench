@@ -4,7 +4,7 @@
 
    用法：
      node cli.js mask <文件或文件夹...> -o <输出文件夹> [--vault 项目.vault.json] [--names 名单.txt]
-                    [--public] [--date-shift] [--money keep|scale|bucket|hash] [--preset bank|securities|insurance|enterprise]
+                    [--public] [--date-shift] [--money keep|scale|bucket|hash] [--preset bank|securities|insurance|enterprise] [--pack 规则包.demask.json [--pack-pass 口令]]
      node cli.js restore <文件或文件夹...> -o <输出文件夹> --vault 项目.vault.json
      node cli.js scan <文件或文件夹...>        只检查，不输出文件：列出会被替换的内容
 
@@ -12,6 +12,7 @@
    还原：.txt .md .csv .tsv .json .log 文本（AI 返回的结果）
    --vault   还原对照文件；不存在会新建。同一个项目的文件请用同一个 vault，代号才会一致
    --names   客户/标的/交易对手名单，每行一个；"人:张三" 表示人名，其余按机构
+   --pack    管理员下发的规则包（名单、规则、团队策略）；带团队策略时，必选的识别类型和金额处理方式不能被参数关掉
    输出文件夹里会生成 脱敏记录.csv（不含原文，只有数量和校验码）
 */
 'use strict';
@@ -35,6 +36,8 @@ function parseArgs(argv) {
     else if (x === '--date-shift') a.dateShift = true;
     else if (x === '--money') a.money = argv[++i];
     else if (x === '--preset') a.preset = argv[++i];
+    else if (x === '--pack') a.pack = argv[++i];
+    else if (x === '--pack-pass') a.packPass = argv[++i];
     else if (x === '-h' || x === '--help') a.cmd = 'help';
     else a.inputs.push(x);
   }
@@ -93,6 +96,13 @@ async function main() {
   if (a.public) opts.mask_public = true;
   if (a.dateShift) opts.date_shift = true;
   if (a.money) opts.num_mode = a.money;
+  if (a.pack) {
+    let pack;
+    try { pack = await E.parseRulePack(fs.readFileSync(a.pack, 'utf8'), a.packPass || ''); }
+    catch (e) { console.error('规则包读不了：' + e.message + (e.needPass ? '（请用 --pack-pass 提供口令）' : '')); process.exit(1); }
+    const n = E.applyRulePack(eng, pack);
+    console.log('已导入规则包「' + (pack.name || '未命名') + '」：企业 ' + n.ORG + '、人名 ' + n.PERSON + '、项目 ' + n.PROJECT + '、规则 ' + n.rules + (n.policy ? '；团队策略「' + n.policy + '」已生效' : ''));
+  }
   if (a.preset) {
     if (!E.PRESETS[a.preset]) { console.error('没有这个行业模板：' + a.preset + '（可选 ' + Object.keys(E.PRESETS).join(' / ') + '）'); process.exit(1); }
     const r = E.applyPreset(eng, a.preset);
@@ -100,6 +110,9 @@ async function main() {
     console.log('已套用行业模板：' + E.PRESETS[a.preset].label);
   }
   eng.setOpts(opts);
+  const pol = eng.getPolicy && eng.getPolicy();
+  if (pol && pol.noVaultExport && a.vault && a.cmd === 'mask') console.log('提示：团队策略不允许把还原对照带离本机，' + a.vault + ' 请只留在这台电脑上');
+  if (pol) console.log('团队策略「' + pol.name + '」生效中' + (pol.require.length ? '：必须脱敏 ' + pol.require.join(', ') : '') + (pol.numMode ? '；金额 ' + pol.numMode : ''));
 
   if (a.names) {
     let n = 0;

@@ -86,6 +86,23 @@ const ok = (c, m) => { if (c) pass++; else { fail++; console.log('✗ ' + m); } 
   ok(!/鹏城|周慕言/.test(await web.content()), '真实内容被写进了 AI 网页');
   ok(Object.keys(await sw.evaluate(async () => chrome.storage.session.get(null))).length === 0, '还原结果读完后应从会话存储删除');
 
+  // 4b) 团队规则包：在标签页里导入加密规则包，策略锁定开关、禁止导出还原对照
+  const E = require('./engine.js');
+  const admin = E.createEngine(); admin.addWord('ORG', '龙腾精工');
+  const packPath = path.join(ext, '..', 'demask-pack-' + Date.now() + '.json');
+  fs.writeFileSync(packPath, await E.buildRulePack(admin, { policy: { name: '投行部', require: ['mask_public'], noVaultExport: true } }, 'pw'));
+  const tabp = await ctx.newPage();
+  await tabp.goto('chrome-extension://' + id + '/popup.html#tab');
+  tabp.on('dialog', dlg => dlg.accept('pw'));
+  await tabp.setInputFiles('#packFile', packPath);
+  await tabp.waitForFunction(() => /已导入/.test(document.querySelector('#packInfo').textContent), null, { timeout: 10000 });
+  ok(await tabp.isDisabled('[data-k=mask_public]') && await tabp.isChecked('[data-k=mask_public]'), '策略没有锁定开关');
+  ok(/投行部/.test(await tabp.innerText('#policy')), '没有显示团队策略');
+  const pm = await sw.evaluate(async () => (await doMask('龙腾精工的毕业于北京大学')).masked);
+  ok(!/龙腾精工|北京大学/.test(pm), '规则包名单或策略没生效：' + pm);
+  const ex = await sw.evaluate(async () => { try { (await getEng()).exportVault(); return 'ok'; } catch (e) { return e.message; } });
+  ok(/不允许导出/.test(ex), '策略没禁止导出还原对照');
+
   // 5) 重启后台后还原对照还在
   const persisted = await sw.evaluate(async () => { await flushNow(); const r = await chrome.storage.local.get('demask.store'); return Object.keys(r['demask.store'] || {}).length; });
   ok(persisted > 0, '还原对照没有存下来');

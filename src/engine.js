@@ -2980,8 +2980,16 @@ function luhnOk(d) {
       memCache = { v: vault, n: n, m: m };
       return m;
     }
+    const POLICY_STORE = 'demask.policy.v1';
+    let policy = null;
+    try { policy = store ? sanitizePolicy(JSON.parse(store.getItem(POLICY_STORE) || 'null')) : null; } catch (e) { policy = null; }
+    function setPolicy(p) {
+      policy = sanitizePolicy(p);
+      if (store) { try { if (policy) store.setItem(POLICY_STORE, JSON.stringify(policy)); else if (store.removeItem) store.removeItem(POLICY_STORE); } catch (e) { } }
+      return policy;
+    }
     function mask(text, opts) {
-      const o = Object.assign({}, DEFAULT_OPTS, sessionOpts || {}, opts || {});
+      const o = applyPolicyToOpts(policy, Object.assign({}, DEFAULT_OPTS, sessionOpts || {}, opts || {}));
       if (!o.num_factor || o.num_factor === 'auto') o.num_factor = sessionFactor();
       if (o.num_mode === 'scale' && !o.fast) vault.usedFactor = o.num_factor;     // 还原 AI 推算的新数字时要用同一个系数
       let spans = [];
@@ -3572,6 +3580,7 @@ function luhnOk(d) {
       save();
     }
     function exportVault() {
+      if (policy && policy.noVaultExport) throw new Error('团队策略「' + policy.name + '」不允许导出还原对照');
       return JSON.stringify({ map: vault.map, num: vault.num, numRaw: vault.numRaw || {}, unit: vault.unit || {}, dict, created: vault.created, factor: vault.factor, usedFactor: vault.usedFactor || null, dates: vault.dates || {}, dateShift: vault.dateShift || null }, null, 1);
     }
     function importVault(json) {
@@ -3588,6 +3597,7 @@ function luhnOk(d) {
 
     return {
       mask, restore, riskScan, setOpts, flushSave,
+      getPolicy: () => (policy ? JSON.parse(JSON.stringify(policy)) : null), setPolicy,
       lastRestoreStats: () => lastRestore,
       addWord, removeWord, reset, exportVault, importVault, listVault,
       getDict: () => dict,
@@ -4523,6 +4533,51 @@ function luhnOk(d) {
     const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
     return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: salt, iterations: 200000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
   }
+  /* ---- 团队统一策略：管理员随规则包下发，员工端（网页 / 命令行 / 扩展）强制执行 ----
+     这是防止误操作的护栏，不是防篡改：能改本机浏览器数据的人仍可绕过，制度上需配合审计 */
+  const POLICY_KEYS = ['mask_org', 'mask_person', 'mask_project', 'mask_money', 'mask_contact', 'mask_equity', 'mask_pct', 'mask_public'];
+  function sanitizePolicy(p) {
+    if (!p || typeof p !== 'object') return null;
+    const req = Array.isArray(p.require) ? p.require.filter(k => POLICY_KEYS.indexOf(k) >= 0) : [];
+    const out = {
+      name: String(p.name || '团队策略').slice(0, 40),
+      require: Array.from(new Set(req)),
+      numMode: /^(?:scale|bucket|hash)$/.test(p.numMode || '') ? p.numMode : null,
+      noVaultExport: p.noVaultExport === true,
+      replace: p.replace === true,
+      updated: typeof p.updated === 'string' ? p.updated.slice(0, 40) : ''
+    };
+    if (!out.require.length && !out.numMode && !out.noVaultExport) return null;
+    return out;
+  }
+  const POLICY_TYPES = { mask_org: ['ORG'], mask_public: ['ORG'], mask_person: ['PERSON'], mask_project: ['PROJECT'], mask_money: ['MONEY'], mask_pct: ['PCT'], mask_equity: ['PCT'],
+    mask_contact: ['PHONE', 'IDCARD', 'BANK', 'EMAIL', 'ADDR', 'SECRET', 'USCC', 'IP', 'URL', 'PLATE', 'TICKER', 'CONTRACT', 'INVOICE', 'ACCOUNT', 'BIRTH', 'DEVICE', 'CASE', 'SECURITY'] };
+  function policyLockedTypes(policy) {
+    const t = new Set();
+    if (policy) for (const k of policy.require) for (const x of (POLICY_TYPES[k] || [])) t.add(x);
+    return t;
+  }
+  function applyPolicyToOpts(policy, o) {
+    if (!policy) return o;
+    for (const k of policy.require) o[k] = true;
+    if (policy.numMode) o.num_mode = policy.numMode;
+    if (o.num_mode === 'scale' && policy.numMode === 'scale' && typeof o.num_factor === 'number' && (o.num_factor > 0.8 || o.num_factor < 0.2)) o.num_factor = 'auto';
+    const locked = policyLockedTypes(policy);
+    if (locked.size && Array.isArray(o.exclude)) o.exclude = o.exclude.filter(x => !locked.has(String(x).split(':')[0]));
+    return o;
+  }
+  // 再导入规则包时：策略只收紧不放宽（除非管理员在新包里明确选择"替换"）
+  function mergePolicy(oldP, newP) {
+    if (!oldP || !newP || newP.replace) return newP;
+    return sanitizePolicy({
+      name: newP.name,
+      require: Array.from(new Set(oldP.require.concat(newP.require))),
+      numMode: newP.numMode || oldP.numMode,
+      noVaultExport: oldP.noVaultExport || newP.noVaultExport,
+      updated: newP.updated
+    });
+  }
+
   async function buildRulePack(eng, extra, pass) {
     const dict = eng.getDict();
     const body = {
@@ -4531,6 +4586,8 @@ function luhnOk(d) {
       rules: eng.listRules().map(r => ({ name: r.name, pattern: r.pattern, type: r.type, flags: r.flags })),
       exclude: (extra && extra.exclude) || [], ignore: (extra && extra.ignore) || []
     };
+    const pol = sanitizePolicy(extra && extra.policy);
+    if (pol) { pol.updated = pol.updated || new Date().toISOString(); body.policy = pol; }
     const json = JSON.stringify(body);
     if (!pass) return JSON.stringify(body, null, 1);
     const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
@@ -4553,7 +4610,8 @@ function luhnOk(d) {
       name: String(d.name || ''), created: String(d.created || ''),
       dict: { ORG: clean(d.dict && d.dict.ORG), PERSON: clean(d.dict && d.dict.PERSON), PROJECT: clean(d.dict && d.dict.PROJECT) },
       rules: Array.isArray(d.rules) ? d.rules.filter(r => r && typeof r.pattern === 'string' && r.pattern.length <= 300 && typeof r.type === 'string' && Object.prototype.hasOwnProperty.call(TYPES, r.type)).map(r => ({ name: String(r.name || '自定义').slice(0, 40), pattern: r.pattern, type: r.type, flags: String(r.flags || 'g').replace(/[^gimsuy]/g, '') })).slice(0, 30) : [],
-      exclude: clean(d.exclude), ignore: clean(d.ignore)
+      exclude: clean(d.exclude), ignore: clean(d.ignore),
+      policy: sanitizePolicy(d.policy)
     };
   }
   // 合并进当前项目：已有的不重复加，返回新增数量
@@ -4566,6 +4624,7 @@ function luhnOk(d) {
       if (have.has(r.pattern + '\u0001' + r.type)) continue;
       try { eng.addRule(r.name, r.pattern, r.type, r.flags); n.rules++; } catch (e) { /* 正则不合法或超过上限：跳过 */ }
     }
+    if (pack.policy && eng.setPolicy) { const merged = eng.setPolicy(mergePolicy(eng.getPolicy(), pack.policy)); n.policy = merged ? merged.name : ''; }
     if (eng.flushSave) eng.flushSave();
     return n;
   }
@@ -4801,7 +4860,7 @@ function luhnOk(d) {
   }
 
   return {
-    TYPES, createEngine, DEFAULT_OPTS, extractText, maskOfficeFile, writeZip, LEX, deriveAliases, isPublicOrg, finClass, FIN_CLASS_LABEL, PRESETS, applyPreset,
+    TYPES, createEngine, DEFAULT_OPTS, extractText, maskOfficeFile, writeZip, LEX, deriveAliases, isPublicOrg, finClass, FIN_CLASS_LABEL, PRESETS, applyPreset, sanitizePolicy, applyPolicyToOpts, POLICY_KEYS, policyLockedTypes, mergePolicy,
     buildRulePack, parseRulePack, applyRulePack,
     // 供测试使用
     _internal: { detectMoney, detectOrgs, detectPersons, detectFinRows, detectTables, resolveOverlaps, scaleAmount, detectLexicon, detectCodename, propagateNamed, detectRegex, detectDocNo, detectOrgList, detectEquity }
