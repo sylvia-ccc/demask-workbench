@@ -8,7 +8,7 @@
 import os, re
 import time
 
-VERSION = "v2.15"
+VERSION = "v2.16"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
