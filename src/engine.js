@@ -1450,6 +1450,13 @@ function luhnOk(d) {
         out.push(Span(st, st + mm[0].length, 'PERSON', mm[0], 0.88, '名单'));
       }
     }
+    // 5a) 表格单元格或顿号后的"X担任…"（关联方表"庄海华担任执行事务合伙人"）；句中的"于今年担任"不算
+    const r5a = new RegExp('(?<=[\\t\\n、])(' + SURNAME_CLASS + '[\\u4e00-\\u9fa5]{1,2}?)(?=担任|直接持有|间接持有)', 'g');
+    while ((m = r5a.exec(text)) !== null) {
+      if (!looksLikeName(m[1], true) || COMMON_2.has(m[1])) continue;
+      if (m[1].length === 2 && !GIVEN.has(m[1][1])) continue;
+      out.push(Span(m.index, m.index + m[1].length, 'PERSON', m[1], 0.84, '表格人名'));
+    }
     // 5) 后置动词
     const r5 = /([\u4e00-\u9fa5]{2,3})(?=负责|牵头|主导|跟进|对接|汇报|签字|审批|确认|提供|反馈|统筹|表示|认为|指出|透露|介绍|回应|告诉|强调|预计|分析(?!师|员)|坦言|直言|回忆|补充|主持|出席|参加|列席|发言|提问|答复|建议|提出)/g;
     while ((m = r5.exec(text)) !== null) {
@@ -1619,7 +1626,7 @@ function luhnOk(d) {
     '法定代表人', '法人代表', '实际控制人', '实控人', '控股股东', '创始人', '联合创始人',
     '董事长', '副董事长', '总经理', '副总经理', '财务总监', '财务负责人', '董秘', '总裁', '副总裁',
     '保荐代表人', '项目协办人', '签字会计师', '签字律师', '经办律师', '经办人', '签字人',
-    '联系人', '收件人', '寄件人', '收货人', '抄送', '记录人', '记录', '主持人', '召集人', '参会人员', '参会人', '出席人员',
+    '联系人', '收件人', '寄件人', '收货人', '抄送', '记录人', '记录', '主持人', '公司股东', '自然人股东', '走访人', '访谈人', '被访人', '受访人', '对方车主', '车主', '复核人', '审批人', '审核人', '管理员', '群主', '召集人', '参会人员', '参会人', '出席人员',
     '原告', '被告', '申请人', '被申请人', '第三人', '借款人', '出借人', '担保人', '保证人', '债务人', '债权人', '自然人', '受益人', '报案人', '出险人', '驾驶员', '查勘员', '定损员', '理赔员', '经办客户经理', '客户经理', '持卡人', '账户名', '户主', '开户人', '付款人', '汇款人', '收款人', '投保人', '被保险人', '被保人', '理赔申请人', '客户姓名', '贷款人', '共同借款人', '抵押人', '质押人',
     '配偶', '之子', '之女', '其妻', '其夫', '老板', '老总', '一把手',
     '负责人', '项目经理', '项目负责人', '合伙人', '分析师', '研究员', '律师', '会计师',
@@ -1641,6 +1648,7 @@ function luhnOk(d) {
       if (c.length < L || !/^[\u4e00-\u9fa5]+$/.test(c)) continue;
       // 第三个字和后面的字连成常用动词（"张伟负责""李明表示"）：名字只有两个字
       if (L === 3 && !comp && /^(?:负责|表示|认为|提出|说明|带领|要求|指出|介绍|确认|同意|反馈|汇报|主持|参加|出席|签署|担任|分管|协助|牵头|对接|联系|告知|回复|补充|强调|透露|建议)/.test(text.slice(pos + 2, pos + 4))) continue;
+      if (L === 3 && !comp && /[已在于将曾为是和与及等的了也都还又再就均即]/.test(c[2])) continue;
       if (!comp && !looksLikeName(c, strong)) continue;
       if (comp && (NAME_BAD_PARTS.test(c) || c.length < 3)) continue;
       if (!NAME_FOLLOW_RE.test(text.slice(pos + L, pos + L + 4))) continue;
@@ -1649,6 +1657,7 @@ function luhnOk(d) {
     // 强引导后（"老板黄建国理念不合"）：后文判不出来时按 3 字名兜底，中文姓名以 3 字为主
     if (strong && !comp && SURNAMES.indexOf(text[pos]) >= 0) {
       const c = text.slice(pos, pos + 3);
+      if (c.length === 3 && /[已在于将曾为是和与及等的了也都还又再就均即]/.test(c[2])) { const c2 = c.slice(0, 2); if (looksLikeName(c2, true)) return c2; }
       if (c.length === 3 && /^[\u4e00-\u9fa5]+$/.test(c) && looksLikeName(c, true)) return c;
     }
     return null;
@@ -2524,7 +2533,7 @@ function luhnOk(d) {
   // 这些写法在真实文档里很常见，但直接替换误伤太多，所以只列出来让用户一键确认
   const SUSPECT_RULES = [
     { type: 'ORG', why: '履历语境', re: /(?:于|在|加入|就职于|任职于|供职于|入职|离开|创办|创立|联合创立)\s*([\u4e00-\u9fa5]{2,12}?)(?=担任|任职|工作|就职|任|期间|实习|从事)/g },
-    { type: 'ORG', why: '持股路径', re: /通过\s*([\u4e00-\u9fa5]{2,10}?(?:[、和及与][\u4e00-\u9fa5]{2,10}?){0,6})(?=\s*(?:间接|直接|合计|共同|分别|合并)?\s*持有)/g, list: true },
+    { type: 'ORG', why: '持股路径', re: /通过\s*([\u4e00-\u9fa5]{2,10}?(?:[、和及与][\u4e00-\u9fa5]{2,10}?){0,6})(?=\s*(?:间接|直接|合计|共同|分别|合并)?\s*(?:持有|控制))/g, list: true },
     { type: 'ORG', why: '上市主体', re: /([\u4e00-\u9fa5]{2,10}?)(?=(?:拟|计划|正在|已)?(?:在|于|赴)?(?:上交所|深交所|北交所|港交所|联交所|科创板|创业板|主板|纳斯达克|纽交所)(?:科创板|创业板|主板)?(?:上市|IPO|递表|挂牌|申报))/g },
     { type: 'ORG', weak: true, why: '口语指代', re: /(?:跟|和|与|找|问|对接)\s*([\u4e00-\u9fa5]{2,6}?)(?=那边|这边|那家|这家)/g },
     { type: 'ORG', why: '英文名 + 公司', re: /\b([A-Z][A-Za-z&.'-]{1,30}(?:\s+[A-Z][A-Za-z&.'-]{1,30}){0,4})\s*(?=公司|集团|基金|银行|资本)/g },
@@ -2612,7 +2621,7 @@ function luhnOk(d) {
         const one = new RegExp(r.re.source);
         while ((p = text.indexOf('通过', p + 1)) >= 0) {
           const win = text.slice(p, p + 80);
-          if (win.indexOf('持有') < 0) continue;
+          if (win.indexOf('持有') < 0 && win.indexOf('控制') < 0) continue;
           const m = one.exec(win);
           if (!m || m.index !== 0) continue;
           const grp = m[1], base = p + m[0].indexOf(grp);
@@ -3094,6 +3103,49 @@ function luhnOk(d) {
         }
       }
       if (o.mask_org) spans = spans.concat(detectContextOrgs(text));
+      if (o.mask_org) {
+        // 简历"任恒坤新材董事长""任厦门积能资材经理"：任 和 职务之间是任职单位
+        const reJob = /(?<=[，,；;。：:\s\d月今]|^)(?:任|担任|兼任|曾任|现任|历任)([一-龥]{2,8}?)(?=(?:执行董事|董事长|副董事长|独立董事|董事|监事会主席|监事|总经理|副总经理|总裁|副总裁|执行总裁|财务总监|总监|经理|主管|主任|执行事务合伙人|合伙人|副总|首席))/g;
+        let m;
+        while ((m = reJob.exec(text)) !== null) {
+          const org = m[1];
+          if (/^[职命期满内]/.test(org) || /期间|以来|期满|之后|以后|以前|至今/.test(org)) continue;
+          if (org.length < 3 || /^(?:副|高级|助理|运营|资深|质量|安全|区域|片区|事业|销售|市场|技术|产品|项目|人力|行政|财务|法务|风控|合规|审计|常务|首席|大区|华东|华南|华北|华中|西南|西北|东北|海外|国际|全球|中国区|总|分管|主管|代理|兼职|专职|业务|客户|渠道|品牌|战略|投资|研发|生产|采购|供应链|信息|数字|董事会|监事会)/.test(org) || /(?:区|部|群|线|组|中心|分部|条线|团队|板块)$/.test(org)) continue;
+          if (/^(?:公司|本公司|本行|本集团|发行人|集团|该公司|子公司|分公司|母公司|总公司|上市公司|股份公司|董事会|监事会|职工|董事|独立|执行|财务|技术|销售|生产|采购|研发|行政|人事|投资|事业部|部门|项目|集团公司|总部|中心)/.test(org) || /(?:部|处|科|室|组|中心|委员会|办公室|事业部)$/.test(org)) continue;
+          if (looksLikeName(org, true) || isPublicOrg(org) || PLACE.has(org) || HEAD_STOP.test(org)) continue;
+          const st = m.index + m[0].length - org.length;
+          spans.push(Span(st, st + org.length, 'ORG', org, 0.8, '任职单位'));
+        }
+        // 招股书关联方表："1 恒坤投资	易荣坤直接持有…""11 大晶信息	肖楠担任董事"
+        const reRow = /(?:^|\n)\s{0,3}\d{1,3}[ \t]{1,3}([一-龥A-Za-z（）()]{2,30}?)(?=[ \t]{1,4}[一-龥]{2,4}(?:直接|间接|担任|通过|持有|控制|系|为)|[ \t]{1,4}(?:发行人|公司|本公司)(?:持股|担任|参股|控制)|\n[一-龥]{2,4}(?:直接|间接|担任|通过))/g;
+        while ((m = reRow.exec(text)) !== null) {
+          const name = m[1].trim();
+          if (name.length < 2 || /^(?:序号|名称|项目|合计|关联方|姓名|年|个月|天|日|月)/.test(name) || isPublicOrg(name) || PLACE.has(name)) continue;
+          if (/(?:目标|提示|议题|收入|成本|费用|预算|利润|情况|说明|概述|背景|计划|方案|风险|事项|安排|要求|原则|内容|进展|结论|建议|问题|措施)$/.test(name)) continue;
+          const nx = /^[ \t\n]{1,4}([一-龥]{2,4}?)(?:直接|间接|担任|通过|持有|控制|系|为)/.exec(text.slice(m.index + m[0].length, m.index + m[0].length + 14));
+          if (!nx || !looksLikeName(nx[1], true) || COMMON_2.has(nx[1])) continue;
+          const st = m.index + m[0].length - m[1].length;
+          if (/^[一-龥]{2,4}$/.test(name) && looksLikeName(name, true)) { if (o.mask_person) spans.push(Span(st, st + name.length, 'PERSON', name, 0.82, '关联方行')); }
+          else spans.push(Span(st, st + name.length, 'ORG', name, 0.82, '关联方行'));
+        }
+      }
+      {
+        // 任职单位、关联方行认出的名字：同一份文字里别处出现也一起换（"任恒坤新材董事长……恒坤新材与客户签署"）
+        const seenNames = new Set();
+        for (const sp of spans) if ((sp.note === '任职单位' || sp.note === '关联方行') && sp.type === 'ORG' && sp.text.length >= 3) seenNames.add(sp.text);
+        if (seenNames.size) for (const sp of dictFind(Array.from(seenNames), text, 'ORG', '同文扩散', 3)) spans.push(sp);
+      }
+      if (o.mask_person) {
+        // "由风险部龚晨曦复核""财务部王芳负责"
+        const reDept = new RegExp('(?<=[由经请])[一-龥]{1,6}?(?:部|处|科|组|中心|办公室)((?:' + COMPOUND_SRC + ')[一-龥]{1,2}|[一-龥]{2,3}?)(?=复核|审核|审批|负责|跟进|确认|签字|签批|处理|对接)', 'g');
+        let m2;
+        while ((m2 = reDept.exec(text)) !== null) {
+          const nm = m2[1];
+          if (!looksLikeName(nm, true) || COMMON_2.has(nm)) continue;
+          const st = m2.index + m2[0].length - nm.length;
+          spans.push(Span(st, st + nm.length, 'PERSON', nm, 0.84, '部门+人名'));
+        }
+      }
       // 招股书里改制前的有限公司简称："任恒坤有限总经理""恒坤有限整体变更为股份公司"
       if (o.mask_org) {
         const fullSeen = new Map();
