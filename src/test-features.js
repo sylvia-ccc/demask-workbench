@@ -270,6 +270,14 @@ const ok = (c, m) => { if (c) pass++; else { fail++; console.log('✗ ' + m); } 
       ok(mk(t) === t, '误脱：' + mk(t));
   }
 
+  // ---- v2.16.1 同字号候选 ----
+  {
+    const r = E.createEngine().mask('厦门恒坤新材料科技股份有限公司是发行人。易荣坤任恒坤工贸执行董事。深圳欣恒坤由恒坤投资控制。', {});
+    const sug = (r.suggestions || []).map(x => x.alias);
+    ok(sug.indexOf('恒坤工贸') >= 0 && sug.indexOf('深圳欣恒坤') >= 0, '同字号候选没列出：' + sug.join('、'));
+    ok(!(E.createEngine().mask('中国石油天然气股份有限公司发布公告，石油价格上涨。', {}).suggestions || []).some(x => /石油价/.test(x.alias)), '泛称不该进同字号候选');
+  }
+
   // ---- 规则包 ----
   {
     const a = E.createEngine();

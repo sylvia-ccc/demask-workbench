@@ -318,7 +318,7 @@
     脱敏工作台
   </div>
   <span class="tag">离线单文件 · 不联网</span>
-  <span class="ver" id="ver">v2.16</span>
+  <span class="ver" id="ver">v2.16.1</span>
   <div class="spacer"></div>
   <div class="proj">
     <div class="proj-btn" id="projBtn" title="切换项目：每个项目一套独立的映射">
@@ -4804,6 +4804,34 @@ function luhnOk(d) {
         const base = m.index + m[0].indexOf(grp);
         if (!suspectRuleOk(r, grp, m[0], text.substr(m.index + m[0].length, 4))) continue;
         if (!covered(base, base + grp.length)) add(grp, r.type, r.why, r.weak);
+      }
+    }
+    // 同字号家族：文中已认出"恒坤新材料股份有限公司"，没被认出的"恒坤工贸""深圳欣恒坤""恒坤投资"列为候选
+    {
+      const cores = new Set();
+      for (const sp of spans) {
+        if (sp.type !== 'ORG') continue;
+        for (const a of deriveAliases(sp.text.replace(/\s/g, ''))) {
+          const core = a.replace(/^(?:北京|上海|天津|重庆|深圳|广州|杭州|南京|苏州|厦门|成都|武汉|西安|宁波|青岛|大连|合肥|福州|济南|长沙|郑州|无锡|东莞|佛山|珠海|香港)(?:市)?/, '');
+          if (/^[一-龥]{2}$/.test(core) && !HEAD_STOP.test(core) && !PLACE.has(core) && !ALIAS_GENERIC.test(core)) cores.add(core);
+        }
+      }
+      for (const core of cores) {
+        const re = new RegExp('(?:[一-龥]{0,4})' + core + '[一-龥]{0,4}', 'g');
+        let m;
+        while ((m = re.exec(text)) !== null) {
+          // 在匹配串里找以字号为中心、两边在常见边界处截断的名字
+          let st = m.index, en = m.index + m[0].length;
+          const ci = m[0].indexOf(core);
+          let a = ci, b = ci + core.length;
+          while (a > 0 && /[一-龥]/.test(m[0][a - 1]) && !/[的和与及在于对向从将把被让给任为是、，。]/.test(m[0][a - 1]) && ci - a < 4) a--;
+          while (b < m[0].length && /[一-龥]/.test(m[0][b]) && !/[的和与及在于对向从将把被让给任为是、，。董总经监执副股有持直间担由已]/.test(m[0][b]) && b - ci - core.length < 4) b++;
+          const nm = m[0].slice(a, b);
+          st = m.index + a; en = m.index + b;
+          if (nm === core || nm.length < 3 || nm.length > 8) continue;
+          if (covered(st, en)) continue;
+          add(nm, 'ORG', '同字号', true);
+        }
       }
     }
     // 出现次数：只数没被脱敏的位置
