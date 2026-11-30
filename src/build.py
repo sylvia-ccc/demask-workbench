@@ -5,10 +5,10 @@
 用法：python3 build.py
 产物：../脱敏工作台.html（单文件，双击即用，无需联网与安装）
 """
-import os
+import os, re
 import time
 
-VERSION = "v2.11"
+VERSION = "v2.12"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -71,10 +71,34 @@ def main():
             "名单每行一个，人名写成 人:张三，其余按机构。输出文件夹里有 脱敏记录.csv（不含原文）。\n"
             "vault 文件就是还原对照，请妥善保管，不要和脱敏文件一起发出。全程不联网。\n").encode("utf-8"), zipfile.ZIP_DEFLATED)
 
+    # 浏览器扩展：extension/ + 引擎与词库（同一份代码），版本号与网页版一致
+    ext_dir = os.path.join(ROOT, "extension")
+    if os.path.isdir(ext_dir):
+        import json, shutil
+        man = json.load(open(os.path.join(ext_dir, "manifest.json"), encoding="utf-8"))
+        nums = [int(x) for x in re.findall(r"\d+", VERSION)] + [0, 0, 0]
+        man["version"] = ".".join(str(x) for x in nums[:3])
+        epath = os.path.join(ROOT, "脱敏工作台-浏览器扩展.zip")
+        with zipfile.ZipFile(epath, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("manifest.json", json.dumps(man, ensure_ascii=False, indent=2))
+            for n in sorted(os.listdir(ext_dir)):
+                if n in ("manifest.json", "make_icons.py") or n.startswith("."):
+                    continue
+                z.write(os.path.join(ext_dir, n), n)
+            for n in ("engine.js", "lexicon.js"):
+                z.write(os.path.join(HERE, n), n)
+        # 开发用：解包目录，可在 chrome://extensions 里"加载已解压的扩展程序"
+        build_dir = os.path.join(ROOT, "build", "extension")
+        shutil.rmtree(build_dir, ignore_errors=True)
+        os.makedirs(build_dir)
+        with zipfile.ZipFile(epath) as z:
+            z.extractall(build_dir)
+        print("已生成 浏览器扩展.zip（" + man["version"] + "）")
+
     # 校验和：发布时附在 Release 里，用户可核对下载的文件没被篡改
     import hashlib
     with open(os.path.join(ROOT, "SHA256SUMS.txt"), "w", encoding="utf-8") as f:
-        for name in ("脱敏工作台.html", "脱敏工作台-分发包.zip"):
+        for name in ("脱敏工作台.html", "脱敏工作台-分发包.zip", "脱敏工作台-浏览器扩展.zip"):
             h = hashlib.sha256(open(os.path.join(ROOT, name), "rb").read()).hexdigest()
             f.write(f"{h}  {name}\n")
     print("已生成 分发包.zip 与 SHA256SUMS.txt")

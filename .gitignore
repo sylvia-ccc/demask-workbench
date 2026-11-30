@@ -8,3 +8,6 @@ node_modules/
 # 本地工作目录与项目数据
 .workbuddy-ai/
 demask/
+
+# 扩展开发用解包目录（由 build.py 生成）
+build/

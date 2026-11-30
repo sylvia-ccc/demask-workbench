@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>脱敏工作台</title>
+<link rel="stylesheet" href="ui.css">
+</head>
+<body class="popup">
+  <header>
+    <b>脱敏工作台</b><span class="tag">本机 · 不联网</span>
+    <select id="proj" title="项目：一个客户一套代号"></select>
+  </header>
+  <nav>
+    <button class="tab on" data-t="mask">脱敏</button>
+    <button class="tab" data-t="restore">还原</button>
+    <button class="tab" data-t="set">名单与模板</button>
+  </nav>
+
+  <section id="t-mask">
+    <textarea id="src" placeholder="把要发给 AI 的材料粘在这里（推荐）。&#10;直接在 AI 输入框里打字的内容，网页在你按脱敏键之前就已经能看到。"></textarea>
+    <div class="row">
+      <button id="doMask" class="primary">脱敏</button>
+      <span id="maskInfo" class="muted"></span>
+    </div>
+    <textarea id="out" readonly placeholder="脱敏结果"></textarea>
+    <div class="row">
+      <button id="insert" class="primary" disabled>插入当前网页输入框</button>
+      <button id="copy" disabled>复制</button>
+    </div>
+    <p class="hint">快捷键：在 AI 输入框里按 <kbd>Alt+Shift+M</kbd> 就地脱敏；选中 AI 回答按 <kbd>Alt+Shift+R</kbd> 还原。</p>
+  </section>
+
+  <section id="t-restore" hidden>
+    <textarea id="ai" placeholder="把 AI 的回答粘在这里"></textarea>
+    <div class="row"><button id="doRestore" class="primary">还原</button><span id="resInfo" class="muted"></span></div>
+    <textarea id="back" readonly placeholder="还原结果（只在这里显示，不会写回网页）"></textarea>
+    <div class="row"><button id="copyBack" disabled>复制</button></div>
+  </section>
+
+  <section id="t-set" hidden>
+    <label class="lbl">客户 / 标的 / 交易对手名单（每行一个，人名写成 人:张三）</label>
+    <textarea id="names" placeholder="深圳市鹏城智造科技有限公司&#10;人:周慕言"></textarea>
+    <div class="row"><button id="addNames">加入当前项目</button><span id="namesInfo" class="muted"></span></div>
+    <label class="lbl">行业模板</label>
+    <div class="row"><select id="preset"></select><button id="applyPreset">套用</button><span id="presetInfo" class="muted"></span></div>
+    <label class="lbl">识别范围</label>
+    <div class="row wrap">
+      <label><input type="checkbox" data-k="mask_public"> 公共机构（学校/监管/法院）</label>
+      <label><input type="checkbox" data-k="mask_pct"> 其他比率</label>
+      <label><input type="checkbox" data-k="date_shift"> 日期平移（实验）</label>
+    </div>
+    <div class="row"><button id="newProj">新建项目</button><button id="exportVault">导出还原对照</button></div>
+    <p class="hint">还原对照只存在这台电脑的浏览器里。换电脑或清除浏览器数据前，请先导出。</p>
+  </section>
+  <script src="popup.js"></script>
+</body>
+</html>

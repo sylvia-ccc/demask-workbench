@@ -170,6 +170,32 @@ const ok = (c, m) => { if (c) pass++; else { fail++; console.log('✗ ' + m); } 
     ok(E.finClass('ACCOUNT', '规则:银行·柜员号/工号') === 'BIZ' && E.finClass('ACCOUNT', '规则:银行·客户号') === 'C2' && E.finClass('MONEY', '规则:制造业·薪资') === 'C2', '模板规则分级不对');
   }
 
+  // ---- v2.12 项目记忆 ----
+  {
+    const e = E.createEngine();
+    const a = e.mask('联系人张伟先生，客户深圳市鹏城智造科技有限公司，代号 Project Falcon', {});
+    ok(/【人物A】先生/.test(a.masked), '"张伟先生"切错：' + a.masked);
+    const t = '今天；张伟说鹏城智造科技有限公司以外的事，Project Falcon 推迟。';
+    const b = e.mask(t, {});
+    ok(!/张伟说|Project Falcon/.test(b.masked) && /【企业[A-Z]】以外/.test(b.masked), '项目记忆不对：' + b.masked);
+    ok(/张伟大的理想/.test(E.createEngine().mask('x', {}) && (() => { const h = E.createEngine(); h.mask('联系人张伟先生', {}); return h.mask('张伟大的理想', {}).masked; })()), '两字人名记忆不该吃进"张伟大"');
+    ok(e.restore(b.masked) === t, '项目记忆还原不一致：' + e.restore(b.masked));
+    const tokA = a.entities.find(x => x.type === 'PERSON').token;
+    ok(b.entities.some(x => x.type === 'PERSON' && x.token === tokA), '同一人在新文字里换了代号');
+    const f = E.createEngine(); f.mask('Office 文档', {}); ok(f.mask('Office 里打开', {}).masked === 'Office 里打开', '单个英文词不该进记忆');
+    const g = E.createEngine(); g.mask('联系人张伟先生', {}); g.newProject('另一个客户');
+    ok(g.mask('今天；张伟说', {}).masked === '今天；张伟说', '记忆不该跨项目');
+  }
+
+  // ---- v2.12 核查反例：项目记忆不扩散误认、三字名不漏尾字 ----
+  {
+    for (const [a, b] of [['联系人高明，', '方案高明，'], ['联系人张伟，', '张伟大的事业'], ['联系人王强，', '王强调了'], ['负责人高度重视', '高度重视'], ['乙方：新能源', '新能源汽车'], ['乙方：互联网', '互联网行业']]) {
+      const e = E.createEngine(); e.mask(a, {});
+      ok(e.mask(b, {}).masked === b, '记忆扩散误伤：' + a + ' → ' + e.mask(b, {}).masked);
+    }
+    for (const t of ['顾问李建和，', '对接人王大为。']) ok(!/和，|为。/.test(E.createEngine().mask(t, {}).masked), '三字名漏尾字：' + E.createEngine().mask(t, {}).masked);
+  }
+
   // ---- 规则包 ----
   {
     const a = E.createEngine();
