@@ -4,7 +4,7 @@
 
 <p align="center">
 <a href="https://sylvia-ccc.github.io/demask-workbench/?demo=1"><b>▶ Try the demo (10 s)</b></a> ·
-<a href="https://github.com/sylvia-ccc/demask-workbench/releases/latest"><b>⬇ Download the single file (< 400 KB)</b></a> ·
+<a href="https://github.com/sylvia-ccc/demask-workbench/releases/latest"><b>⬇ Download (single file · CLI · browser extension)</b></a> ·
 <a href="https://huggingface.co/spaces/sylviacccyu/demask-workbench">🤗 Hugging Face</a> ·
 <a href="README.md">中文</a>
 </p>
@@ -21,7 +21,7 @@
 > **For consultants, bankers, PE/VC, equity research and corporate finance.**
 > You want ChatGPT / Claude to analyse interview notes, a financial model or an annual report — but you can't send client names and real figures.
 > Drop the file in: **companies, people and project codes become `【企业A】`-style tokens, amounts are scaled by one hidden factor (ratios and growth rates are unchanged, so the AI can still do the math)**, and the AI's answer restores to real names and numbers in one click.
-> Everything runs in your own browser. **No server, no network, no install** — one HTML file under 400 KB. Chinese-first (Chinese entity recognition), English entities supported.
+> Everything runs in your own browser. **No server, no network, no install** — one ~600 KB HTML file, plus a **browser extension** for ChatGPT / DeepSeek / Kimi and a **CLI** for batch jobs. Chinese-first (Chinese entity recognition), English entities supported.
 
 | | |
 |---|---|
@@ -29,11 +29,26 @@
 | 📄 **Drop in PDFs** | Annual reports and prospectuses (500 pages in under a second); table columns and line-wrapped company names are reconstructed |
 | 🧮 **The AI can still calculate** | Proportional scaling keeps margins, growth and shares exact — not just redaction |
 | ↩️ **Reversible** | Tokens survive LLM rewriting (brackets dropped, bold, spacing); units are checked on restore |
-| 🧪 **Published numbers** | Sealed blind test on 100 real annual-report / prospectus / consulting passages: F1 80.5%; every release independently reviewed |
+| 🧪 **Honest numbers** | Sealed test sets built from unseen annual reports and prospectuses, run once per release: F1 80.0% (v2.16); every release independently reviewed |
+| 🏦 **Built for finance teams** | Industry presets (bank / securities / insurance / manufacturing), JR/T 0171-2020 C3/C2/C1 classification in the audit log, team policies that staff cannot switch off |
 
 ![Main UI: original on the left, what the AI sees on the right](assets/main.png)
 
 ---
+
+## New in v2.6 – v2.16
+
+- **Browser extension** (Chrome / Edge): paste into the extension, mask, insert into the AI chat box; or press `Alt+Shift+M` inside any AI input to mask in place, and `Alt+Shift+R` on the answer to restore it. Restored text is shown only in the extension's own window — never written back into the AI page. No host permissions (uses `activeTab` only on your keystroke); extension pages block all network access.
+
+| Mask in place inside an AI chat box | Restore the answer (new figures the AI computed are scaled back too) |
+|---|---|
+| ![In place](assets/store/3-inplace-after.png) | ![Restore](assets/store/4-restore-window.png) |
+
+- **Closes the loop**: figures the AI *derives* from scaled numbers (sums, forecasts, ranges) are converted back to real magnitude on restore and flagged for review; results export to Word.
+- **Project memory**: names masked earlier in a project keep the same token in later documents and chat turns.
+- **Reads annual reports and prospectuses**: definition tables ("short name ⇥ means full legal name"), shareholder registers, related-party tables, director bios, key–value tables; public institutions (universities, regulators, exchanges, courts) are kept by default so the AI still understands the context.
+- **For teams**: industry presets; a compliance log with counts by type and by JR/T 0171-2020 class (C3 authentication data, C2 identity & financial status, C1 other personal data, business-sensitive) and a SHA-256 of what was sent — never the content; encrypted rule packs carrying a **team policy** (mandatory entity types, fixed amount handling, no export of the mapping table) enforced in the web app, the CLI and the extension.
+- **CLI** for folders of files: `node cli.js mask in/ -o out/ --vault client.vault.json --pack team.demask.json`, then `node cli.js restore`.
 
 ## New in v2.5
 
@@ -214,29 +229,23 @@ Store counts staying put is the proof that column semantics work.
 
 ## Evaluation
 
+Regression sets must stay at 100% on every release, but they were used for tuning, so they prove nothing about unseen text. The numbers that matter come from **sealed sets**: real passages from annual reports and prospectuses the rules have never seen (plus simulated bank / insurance / brokerage / corporate notes), labelled without looking at the engine's output, split in half; rules are tuned on one half, the other half is run **once per release**.
+
+| Sealed set #3 (STAR-market prospectus, city commercial bank & manufacturer annual reports; 57 passages, 605 entities) | Precision | Recall | F1 |
+|---|---|---|---|
+| v2.13 | 74.4% | 81.4% | 77.7% |
+| v2.14 | 76.2% | 81.4% | 78.7% |
+| v2.15 | 76.7% | 82.4% | 79.4% |
+| **v2.16** | **77.1%** | **83.2%** | **80.0%** |
+
+**What this means:** on completely unfamiliar documents, automatic recognition lands around 80% F1. What it misses is mostly private-company short names with no surrounding cue. **Import your client / target / counterparty list first** — names on the list, and their derived short forms, are not missed.
+
 ```bash
 cd src
-node eval.js testset.json            # regression (106 positives)
-node eval.js testset-holdout.json    # holdout (73)
-node eval.js testset-blind.json      # blind (78)
-node score.js                        # scorecard
-node bench.js                        # performance
-node test.js                         # 6 end-to-end scenarios
+node eval.js testset-real3-dev.json   # tuning half
+node test-features.js                 # 220+ feature tests
+node test-cli.js && node stress.js    # CLI and 200k / 600k-char adversarial inputs
 ```
-
-| Metric | Result |
-|---|---|
-| Precision | 100% (blind set, 78 positives) |
-| Recall | 100% |
-| Scorecard | **98.3 / 100** |
-| 100k chars | 37 ms |
-| 1M chars | 899 ms |
-
-> **⚠️ The 100% is not trustworthy.** All three test sets were used during tuning. Validate with
-> your own documents — run a report you've already delivered and count what's missed.
->
-> For reference: the open-source `bert-small-pii-detection` model reports F1 0.87 on its own test
-> set, and noticeably worse on unseen data. Any masking tool claiming 100% is lying.
 
 ---
 
