@@ -318,7 +318,7 @@
     脱敏工作台
   </div>
   <span class="tag">离线单文件 · 不联网</span>
-  <span class="ver" id="ver">v2.13</span>
+  <span class="ver" id="ver">v2.14</span>
   <div class="spacer"></div>
   <div class="proj">
     <div class="proj-btn" id="projBtn" title="切换项目：每个项目一套独立的映射">
@@ -2212,7 +2212,7 @@
     '邴虞苟臧韶';
   // 也是常用字的姓（管理/时间/明确/华东/路径…）：只在强引导（职务、名单、称谓、由…担任）后才认
   // 歧义档姓打头的常用词：命中就不是人名
-  const AMBIG_WORDS = new Set(('高度 高效 高速 高层 高端 高位 于保 于到 于每 于收 于本 于该 于其 于次 于当 于上 于下 于此 于前 于后 于事 于出 于发 于签 于合 于期 于规 于约 于正 于交 于银 于贵 于甲 于乙 向保 向银 向公 向贵 向本 向该 向其 向对 向甲 向乙 向投 向被 向付 向收 向出 向债 向我 任何 任一 任意 任职 方应 方面 方式 方案 方可 方能 方为 方须 方在 方于 高于 高出 高达 高额 付款 付清 付讫 付息 在收 在本 在保 在该 在其 在此 在到 在每 对本 对该 对其 对方 以上 以下 以其 及时 及其 应在 应当 应于 应按 应向 应将 应对 应由 应为 应该 应付 应收 应予 应用 应以 应及 应根 应自 应在收 应当在 管理 管控 管道 管辖 解决 解释 解读 单位 单独 单价 单店 车辆 车间 车型 包括 包装 包含 路径 路线 路演 齐全 时间 时候 时期 时代 时点 景气 简单 简称 简要 房地 房产 华东 华南 华北 华中 华西 华为 华夏 华润 连续 连锁 连接 应收 应付 应当 应用 应对 关于 关注 关联 关系 关键 明确 明年 明细 明显 符合 费用 费率 相关 相应 相比 查询 查看 荣誉 宫格 门店 门槛 门户 尚未 尚需 古典 艾瑞 商品 商业 商务 商誉 麻烦 燕麦 伏笔 乐观 昌盛 冷链 冷却 那些 那么 税务 税收 税率 税前 税后 权益 权利 权限 皮肤 毕业 丰富 丰田 康复 洪水 鲁棒 习惯 边际 边界 童装 宁可 危机 危险 兰州 迟滞 项目 季度 纪要 纪律 储备 储能 焦点 凌晨 薄弱 庞大 谈判 谈话 施工 施行 牛市 游戏 游客 颜色 卓越 衡量 廉洁 舒适 辛苦 蓝图 幸运 揭示 庄园 苗头 伊始 丛林 甘肃 池子 麦当 乔迁 成本 成功 成立 成长 成为 成交 成熟 成果 成员 盛行 盛大 区域').split(' '));
+  const AMBIG_WORDS = new Set(('任本 金融 金额 金属 金库 高度 高效 高速 高层 高端 高位 于保 于到 于每 于收 于本 于该 于其 于次 于当 于上 于下 于此 于前 于后 于事 于出 于发 于签 于合 于期 于规 于约 于正 于交 于银 于贵 于甲 于乙 向保 向银 向公 向贵 向本 向该 向其 向对 向甲 向乙 向投 向被 向付 向收 向出 向债 向我 任何 任一 任意 任职 方应 方面 方式 方案 方可 方能 方为 方须 方在 方于 高于 高出 高达 高额 付款 付清 付讫 付息 在收 在本 在保 在该 在其 在此 在到 在每 对本 对该 对其 对方 以上 以下 以其 及时 及其 应在 应当 应于 应按 应向 应将 应对 应由 应为 应该 应付 应收 应予 应用 应以 应及 应根 应自 应在收 应当在 管理 管控 管道 管辖 解决 解释 解读 单位 单独 单价 单店 车辆 车间 车型 包括 包装 包含 路径 路线 路演 齐全 时间 时候 时期 时代 时点 景气 简单 简称 简要 房地 房产 华东 华南 华北 华中 华西 华为 华夏 华润 连续 连锁 连接 应收 应付 应当 应用 应对 关于 关注 关联 关系 关键 明确 明年 明细 明显 符合 费用 费率 相关 相应 相比 查询 查看 荣誉 宫格 门店 门槛 门户 尚未 尚需 古典 艾瑞 商品 商业 商务 商誉 麻烦 燕麦 伏笔 乐观 昌盛 冷链 冷却 那些 那么 税务 税收 税率 税前 税后 权益 权利 权限 皮肤 毕业 丰富 丰田 康复 洪水 鲁棒 习惯 边际 边界 童装 宁可 危机 危险 兰州 迟滞 项目 季度 纪要 纪律 储备 储能 焦点 凌晨 薄弱 庞大 谈判 谈话 施工 施行 牛市 游戏 游客 颜色 卓越 衡量 廉洁 舒适 辛苦 蓝图 幸运 揭示 庄园 苗头 伊始 丛林 甘肃 池子 麦当 乔迁 成本 成功 成立 成长 成为 成交 成熟 成果 成员 盛行 盛大 区域').split(' '));
   const SURNAMES_AMBIG = '易成盛项季纪储焦凌薄庞谈施牛游颜卓衡廉舒辛蓝幸揭庄苗伊丛楚甘池麦乔管解单车包路齐时景简房华连应关明符费相查荣宫门尚古翁艾商麻燕伏乐昌冷那税权皮毕丰康洪鲁习边童宁危兰迟';
 
   const TITLE_SUFFIX = [
@@ -3075,7 +3075,7 @@ function luhnOk(d) {
   }
 
   // 公共机构：学校、监管与政府、交易所、法院、行业协会。企业内部的"工会委员会""研究院"不算
-  const PUBLIC_END = /(?:大学|学院|研究生院|商学院|中学|小学|协会|学会|联合会|法院|检察院|仲裁委员会|人民政府|政府|国资委|证监会|银保监会|保监会|银监会|交易所|监管局|人民银行|中央银行|财政部|发改委|税务局|国家税务总局)$/;
+  const PUBLIC_END = /(?:大学|学院|研究生院|商学院|中学|小学|协会|学会|联合会|法院|检察院|仲裁委员会|人民政府|政府|国资委|证监会|银保监会|保监会|银监会|交易所|监管局|人民银行|中央银行|财政部|发改委|税务局|国家税务总局|管理局|管理总局|外汇管理局|市委|省委|县委|区委)$/;
   const ROLE_WORD_RE = /(?:先生|女士|小姐)$|^(?:独立董事|独立非执行董事|非执行董事|执行董事|董事|监事|副总经理|总经理|董事长|副董事长|总裁|副总裁|财务总监|董事会秘书|首席执行官|首席财务官)$|(?:会长|教授|院长|委员|理事|秘书长|客座教授|副总经理|总经理|总裁|总监)$/;
   // 职务、规章、半截公司名、"曾任中"不是实体；公共机构默认不脱。用户名单里的一律照脱
   function saneSpan(sp, o, final) {
@@ -3088,6 +3088,7 @@ function luhnOk(d) {
       if (/(?:规则|办法|准则|指引|规定|条例|细则)$/.test(t)) return false;
       if (/^(?:著名|知名|一流|重点|顶尖|海外|国外|国内|境外|多所|一所|某)(?:大学|学院|高校|商学院)$/.test(t)) return false;
       if (/^(?:境内|境外|国内|国际|年审|审计)(?:会计师|律师)?事务所$/.test(t)) return false;
+      if (/^(?:国有|境内|境外|非国有|境内非国有|外资)?法人(?:股东)?$/.test(t)) return false;
     }
     if (sp.type === 'URL' && final && !o.mask_public && !/[?=@&]/.test(sp.text) && /^(?:https?:\/\/)?(?:www\.)?(?:szse\.cn|sse\.com\.cn|bse\.cn|cninfo\.com\.cn|csrc\.gov\.cn|hkexnews\.hk|hkex\.com\.hk|sec\.gov|(?:[a-z0-9-]+\.)*gov\.cn)(?:[\/#]|$)/i.test(sp.text)) return false;   // 带参数的网址可能夹着个人信息，照脱
     if (sp.type === 'PERSON' && /^(?:曾|现|历|担|兼|出)任/.test(sp.text) && !(sp.text[0] === '曾' && sp.text.length === 3 && GIVEN.has(sp.text[2]))) return false;
@@ -3099,6 +3100,10 @@ function luhnOk(d) {
   const PUBLIC_FIELD = /(?:理工|科技|财经|财政|金融|经济|经贸|商业|工商|政法|法学|师范|农业|林业|医科|医学|药科|中医|交通|工业|工程|电子|电力|邮电|航空|航天|石油|地质|矿业|海洋|水利|民族|外国语|传媒|艺术|美术|音乐|体育|纺织|化工|建筑|管理|会计|注册会计师|审计|统计|计算机|工程师|律师|证券业|银行业|保险|基金业|上市公司|期货业)(?:大学|学院|研究生院|协会|学会|联合会)$/;
   function isPublicOrg(t) {
     t = String(t || '').replace(/\s/g, '').replace(/[（(][^）)]{1,8}[）)]$/, '');
+    if (/(?:交易所|结算)(?:股份)?有限(?:责任)?公司$/.test(t) && /(?:证券|期货|联合|商品|金融)/.test(t)) return true;
+    if (/(?:公司|集团|企业|厂|店|合伙[）)]?|工作室|事务所)$/.test(t)) return false;
+    if (/^(?:民革|民盟|民建|民进|农工党|致公党|九三学社|台盟|中共|中国共产党|共青团)[\u4e00-\u9fa5]{0,12}(?:中央|委员会|市委|省委|县委|区委|支部|总支|党组|工委|委)$/.test(t)) return true;
+    if (/^国家[\u4e00-\u9fa5]{2,12}(?:局|部|委|署|办|总局)$/.test(t)) return true;
     if (/(?:大学|学院|研究生院|商学院|中学|小学|协会|学会|联合会)$/.test(t) && !/(?:大学|学院)[\u4e00-\u9fa5]{2,}(?:学院|研究生院)$/.test(t))
       return PUBLIC_PLACE.test(t) || PUBLIC_FAMOUS.test(t) || PUBLIC_FIELD.test(t);
     if (PUBLIC_END.test(t)) return true;
@@ -3163,6 +3168,44 @@ function luhnOk(d) {
     let n = 0;
     for (const [name, pat, type] of p.rules) if (!have.has(pat)) { eng.addRule(p.label.split(/[（ ]/)[0] + '·' + name, pat, type); n++; }
     return { opts: Object.assign({}, p.opts), rules: n };
+  }
+
+  /* ---- 股东名册行（v2.14）：年报"前十名股东"表 ----
+     一行里有股东性质（境内自然人 / 境外法人 / 国有法人…）：行首名字是股东，百分比是持股比例，
+     不带货币单位的大整数是股数（不是金额） */
+  const HOLDER_KIND = /(?:境内自然人|境外自然人|境内非国有法人|境外法人|国有法人|国有股东|境内法人|其他)(?=\s|$|\t)/;
+  function detectHolderRows(text) {
+    const spans = [], rows = [];
+    if (!/(?:自然人|法人)/.test(text) || !/(?:股东|持股|股份数量|持有有限售|质押|冻结)/.test(text)) return { spans, rows };
+    let prevKind = false;
+    for (let p = 0, i; p < text.length; p = i + 1) {
+      i = text.indexOf('\n', p); if (i < 0) i = text.length;
+      const line = text.slice(p, i);
+      if (line.length > 400) { prevKind = false; continue; }
+      let k = HOLDER_KIND.exec(line);
+      // 性质单独占一行（PDF 折行），数字在下一行："境内非国有法人⏎17.31%	466,043,804"
+      const kindOnly = !!k && line.trim().length <= 8 && line.trim() === k[0];
+      if (!k && prevKind && /^\s*\d{1,2}\.\d{1,2}\s*%/.test(line)) k = { index: 0, 0: '' };
+      prevKind = kindOnly;
+      if (!k || kindOnly) continue;
+      // 股东行：大整数（股数）+ 持股比例；"其他"太常见（其他应收款），要求行首是名字、紧跟"其他"、且有百分比
+      if (!/\d{1,3}(?:,\d{3}){2,}/.test(line) || !/\d{1,2}\.\d{1,2}\s*%?/.test(line)) continue;
+      if (k[0] === '其他' && !/^[^\t\d]{2,40}\t其他\t\s*\d{1,2}\.\d{1,2}\s*%/.test(line)) continue;
+      if (/元|万|亿|人民币|￥|¥/.test(line)) continue;
+      rows.push([p, i]);
+      // 行首名字（与性质同一行）
+      const head = line.slice(0, k.index).split('\t')[0].trim();
+      const hs = p + line.indexOf(head);
+      if (head && head.length >= 2 && head.length <= 40 && !/\d/.test(head) && !/^(?:股东名称|股东性质|名称|合计)/.test(head)) {
+        const bare = head.replace(/[　 ]/g, '');
+        if (/^[一-龥]{2,4}$/.test(bare) && looksLikeName(bare, true)) spans.push(Span(hs, hs + head.length, 'PERSON', head, 0.9, '股东名册'));
+        else if (/(?:公司|集团|合伙企业|有限合伙[）)]?|基金|计划|银行)$/.test(bare) && !isPublicOrg(bare)) spans.push(Span(hs, hs + head.length, 'ORG', head, 0.88, '股东名册'));
+      }
+      // 持股比例
+      const m = /(\d{1,2}\.\d{1,2})\s*%/.exec(line);   // 只认第一个：持股比例；后面的可能是增减比例
+      if (m) spans.push(Span(p + m.index, p + m.index + m[0].length, 'PCT', m[0], 0.9, '股权:股东名册'));
+    }
+    return { spans, rows };
   }
 
   /* ---- 表格语义（v2.10）：释义表、键值表、带表头的名单列 ---- */
@@ -3706,7 +3749,7 @@ function luhnOk(d) {
     '董事长', '副董事长', '总经理', '副总经理', '财务总监', '财务负责人', '董秘', '总裁', '副总裁',
     '保荐代表人', '项目协办人', '签字会计师', '签字律师', '经办律师', '经办人', '签字人',
     '联系人', '收件人', '寄件人', '收货人', '抄送', '记录人', '记录', '主持人', '召集人', '参会人员', '参会人', '出席人员',
-    '原告', '被告', '申请人', '被申请人', '第三人', '借款人', '出借人', '担保人', '保证人', '债务人', '债权人', '自然人', '受益人', '持卡人', '账户名', '户主', '开户人', '付款人', '汇款人', '收款人', '投保人', '被保险人', '被保人', '理赔申请人', '客户姓名', '贷款人', '共同借款人', '抵押人', '质押人',
+    '原告', '被告', '申请人', '被申请人', '第三人', '借款人', '出借人', '担保人', '保证人', '债务人', '债权人', '自然人', '受益人', '报案人', '出险人', '驾驶员', '查勘员', '定损员', '理赔员', '经办客户经理', '客户经理', '持卡人', '账户名', '户主', '开户人', '付款人', '汇款人', '收款人', '投保人', '被保险人', '被保人', '理赔申请人', '客户姓名', '贷款人', '共同借款人', '抵押人', '质押人',
     '配偶', '之子', '之女', '其妻', '其夫', '老板', '老总', '一把手',
     '负责人', '项目经理', '项目负责人', '合伙人', '分析师', '研究员', '律师', '会计师',
     '分别为', '分别是', '名单如下', '成员为', '成员包括', '成员有',
@@ -5180,6 +5223,23 @@ function luhnOk(d) {
         }
       }
       if (o.mask_org) spans = spans.concat(detectContextOrgs(text));
+      // 招股书里改制前的有限公司简称："任恒坤有限总经理""恒坤有限整体变更为股份公司"
+      if (o.mask_org) {
+        const fullSeen = new Map();
+        const re = /(?<=[任于在和与、，；。及自由系为（(])([一-龥]{2,4})有限(?![公责合限期度的额制售资])/g;
+        let m;
+        while ((m = re.exec(text)) !== null) {
+          const brand = m[1];
+          if (/^(?:数量|资源|能力|时间|空间|作用|影响|规模|篇幅|精力|经验|条件|程度|范围|股份|责任|非常|十分|较为|极其|相当|比较)$/.test(brand) || HEAD_STOP.test(brand) || PLACE.has(brand)) continue;
+          const st = m.index + m[0].length - brand.length - 2;
+          const after = text.slice(st + brand.length + 2, st + brand.length + 10);
+          const ctx = /^(?:整体变更|总经理|执行董事|董事长|副董事长|监事|董事|股东|设立|成立|阶段|时期|期间|改制|变更|的股东|的执行董事|的总经理)/.test(after);
+          let full = fullSeen.get(brand);
+          if (full === undefined) { full = text.indexOf(brand + '股份') >= 0 || new RegExp(brand + '[\\u4e00-\\u9fa5]{0,8}有限(?:责任)?公司').test(text); fullSeen.set(brand, full); }
+          if (!ctx && !full) continue;
+          spans.push(Span(st, st + brand.length + 2, 'ORG', brand + '有限', 0.82, '改制前简称'));
+        }
+      }
       const defCanon = new Map(), zhiAt = new Set();
       if (o.mask_org || o.mask_person) {
         const ts = detectTableSemantics(text, zhiAt).filter(sp => sp.type === 'ORG' ? o.mask_org : o.mask_person);
@@ -5197,6 +5257,16 @@ function luhnOk(d) {
       else if (vault.dateShiftUsed && !o.fast && DATE_RE.test(text)) { vault.dateShiftUsed = false; }
       DATE_RE.lastIndex = 0;
       if (o.mask_equity) spans = spans.concat(detectEquity(text));
+      const holder = detectHolderRows(text);
+      if (holder.spans.length) spans = spans.concat(holder.spans.filter(sp => sp.type === 'PCT' ? o.mask_equity : sp.type === 'ORG' ? o.mask_org : o.mask_person));
+      if (holder.rows.length) {
+        // 股东名册行里不带货币单位的整数是股数，不按金额处理
+        spans = spans.filter(sp => {
+          if (sp.type !== 'MONEY' || !/^[\d,]+$/.test(sp.text) || /^\s*(?:元|万|亿)/.test(text.slice(sp.end, sp.end + 3))) return true;
+          for (const [a, b] of holder.rows) if (sp.start >= a && sp.end <= b) return false;
+          return true;
+        });
+      }
 
       // 公共机构（大学、监管、交易所、法院、政府、行业协会）默认不脱：它们不是客户隐私，换掉反而让 AI 读不懂履历和监管语境；
       // 用户自己加进名单的照脱
