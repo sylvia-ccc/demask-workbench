@@ -315,7 +315,7 @@
     脱敏工作台
   </div>
   <span class="tag">离线单文件 · 不联网</span>
-  <span class="ver" id="ver">v2.9.1</span>
+  <span class="ver" id="ver">v2.10</span>
   <div class="spacer"></div>
   <div class="proj">
     <div class="proj-btn" id="projBtn" title="切换项目：每个项目一套独立的映射">
@@ -699,7 +699,7 @@
 
 <div class="toast" id="toast"></div>
 
-<script>/* 引擎内联于 2026-11-26 */
+<script>/* 引擎内联于 2026-11-29 */
 /* ==========================================================================
    内置行业词库（金融 / 咨询）
    --------------------------------------------------------------------------
@@ -3060,7 +3060,7 @@ function luhnOk(d) {
   const PUBLIC_END = /(?:大学|学院|研究生院|商学院|中学|小学|协会|学会|联合会|法院|检察院|仲裁委员会|人民政府|政府|国资委|证监会|银保监会|保监会|银监会|交易所|监管局|人民银行|中央银行|财政部|发改委|税务局|国家税务总局)$/;
   const ROLE_WORD_RE = /(?:先生|女士|小姐)$|^(?:独立董事|独立非执行董事|非执行董事|执行董事|董事|监事|副总经理|总经理|董事长|副董事长|总裁|副总裁|财务总监|董事会秘书|首席执行官|首席财务官)$|(?:会长|教授|院长|委员|理事|秘书长|客座教授|副总经理|总经理|总裁|总监)$/;
   // 职务、规章、半截公司名、"曾任中"不是实体；公共机构默认不脱。用户名单里的一律照脱
-  function saneSpan(sp, o) {
+  function saneSpan(sp, o, final) {
     if (sp.note === '词库' || sp.note === '名单简称' || sp.note === '名单') return true;
     if (sp.type === 'ORG') {
       const t = sp.text.replace(/\s/g, '');
@@ -3068,8 +3068,10 @@ function luhnOk(d) {
       if (ROLE_WORD_RE.test(t) || /^(?:有?限公司|公司|责任公司)/.test(t)) return false;
       if (/(?:部|处|中心)(?:副)?(?:总经理|经理|主任|处长)/.test(t) || /^综合/.test(t)) return false;   // 跨过"业务部副总经理"拼出来的串
       if (/(?:规则|办法|准则|指引|规定|条例|细则)$/.test(t)) return false;
+      if (/^(?:著名|知名|一流|重点|顶尖|海外|国外|国内|境外|多所|一所|某)(?:大学|学院|高校|商学院)$/.test(t)) return false;
       if (/^(?:境内|境外|国内|国际|年审|审计)(?:会计师|律师)?事务所$/.test(t)) return false;
     }
+    if (sp.type === 'URL' && final && !o.mask_public && !/[?=@&]/.test(sp.text) && /^(?:https?:\/\/)?(?:www\.)?(?:szse\.cn|sse\.com\.cn|bse\.cn|cninfo\.com\.cn|csrc\.gov\.cn|hkexnews\.hk|hkex\.com\.hk|sec\.gov|(?:[a-z0-9-]+\.)*gov\.cn)(?:[\/#]|$)/i.test(sp.text)) return false;   // 带参数的网址可能夹着个人信息，照脱
     if (sp.type === 'PERSON' && /^(?:曾|现|历|担|兼|出)任/.test(sp.text) && !(sp.text[0] === '曾' && sp.text.length === 3 && GIVEN.has(sp.text[2]))) return false;
     return true;
   }
@@ -3089,6 +3091,102 @@ function luhnOk(d) {
     const par = /^(.*?(?:大学|学院))[\u4e00-\u9fa5]{1,10}(?:学院|研究院|研究生院|中心|分校)$/.exec(t);
     if (par && isPublicOrg(par[1])) return true;
     return false;
+  }
+
+  /* ---- 表格语义（v2.10）：释义表、键值表、带表头的名单列 ---- */
+  const TS_GENERIC = /^(?:本公司|公司|股份公司|发行人|本集团|集团|上市公司|报告期|报告期内|本报告|元|万元|亿元|人民币|中国证监会|证监会|交易所|上交所|深交所|董事会|监事会|股东大会|股东会|控股股东|实际控制人|保荐机构|会计师|律师|合计|小计|总计|其他|其它|无|不适用|同上|同左|见上|详见上文|—|-|－)$/;
+  const TS_DEF_GENERIC = /^(?:子公司|控股子公司|全资子公司|孙公司|母公司|分公司|参股公司|合营企业|联营企业|关联方|关联人|关联法人|关联自然人|中介机构|保荐机构|保荐人|主承销商|承销商|会计师事务所|律师事务所|评估机构|审计机构|发行人律师|本次发行|本次交易|本次重组|标的公司|标的资产|交易对方|募投项目|报告期|最近三年|章程|公司章程|股东大会|董事会|监事会)$/;
+  const TS_PERSON_KEY = /(?:法定代表人|联系人|姓名|签字会计师(?:姓名)?|签字注册会计师(?:姓名)?|签字律师(?:姓名)?|经办律师(?:姓名)?|保荐代表人(?:姓名)?|主办人(?:姓名)?|负责人(?:姓名)?|董事会秘书|证券事务代表)$/;
+  const TS_ORG_KEY = /(?:中文简称|中文名称|公司名称|外文名称(?:缩写)?|英文名称(?:缩写)?|英文简称|股票简称|证券简称|曾用名|原名称|会计师事务所名称|律师事务所名称|保荐机构名称|财务顾问名称)$/;
+  const TS_COL_HEAD = /^(?:其他)?(?:关联方|关联人|关联自然人|关联法人)(?:名称|姓名)?$|^(?:前[十五]名)?(?:股东|客户|供应商|债务人|债权人|承租方|出租方|担保对象|被担保方|被投资单位|子公司|参股公司|合营企业|联营企业|交易对方|交易对手方?|合作方|往来单位|单位)(?:名称|姓名|全称)$|^交易对(?:方|手方?)$|^(?:姓名|董事姓名|监事姓名|高管姓名)$/;
+  const TS_ORG_SUF = /(?:有限公司|有限责任公司|股份公司|集团|公司|厂|事务所|银行|证券|信托|保险|基金|合伙企业|（有限合伙）|\(有限合伙\)|中心（有限合伙）|商行|商店|工作室|研究院)(?:及其(?:子公司|下属公司|关联方))?$/;
+  const TS_HEADER_WORD = /(?:方式|性质|地|代码|比例|时点|计划|进展|税率|资本|依据|币|影响|关系|日期|日|名称|姓名|种类|项目|余额|准备|费用|商品|劳务|租赁|价格|金额|数量|合计|小计|名次|第[一二三四五六七八九十]名|单位[一二三四五六七八九十]|年月|情况|说明|备注|内容|类型|期间|期限)$/;
+  // 表格单元格是不是一个实体：机构要有后缀或是外文名；人名要像人名（"朱　佳（离任）"去掉括注）
+  function tsEntity(t, personCol) {
+    if (!tsCellOk(t) || ITEM_BAD.test(t) || TS_HEADER_WORD.test(t) || /\d/.test(t)) return null;
+    const core = t.replace(/[（(](?:离任|已离任|辞任|新任|代行|注\s*\d*)[）)]$/, '');
+    const bare = core.replace(/[　 ]/g, '');
+    if (/^[一-龥]{2,4}$/.test(bare) && (looksLikeName(bare, true) || (personCol && /[　 ]/.test(core) && new RegExp('^' + SURNAME_CLASS).test(bare))) && !COMMON_2.has(bare) && !ROLE_WORD_RE.test(bare) && !PLACE.has(bare) && !TS_GENERIC.test(bare) && !TS_HEADER_WORD.test(bare) && !/^(?:备注|附注|说明|注释)$/.test(bare)) return { t: core, type: 'PERSON' };
+    if (TS_ORG_SUF.test(core) && core.length >= 4 && !/[、，,]/.test(core)) return { t: core.replace(/及其(?:子公司|下属公司|关联方)$/, ''), type: 'ORG' };
+    if (/^[A-Z][A-Za-z .,&()-]{3,60}$/.test(core) && /\b(?:LIMITED|LTD|INC|LLC|CO|CORP|GROUP|HOLDINGS|NOMINEES)\b/i.test(core)) return { t: core, type: 'ORG' };
+    return null;
+  }
+  function tsCellOk(c) {
+    return c.length >= 2 && c.length <= 40 && !TS_GENERIC.test(c) && !/^[\d\s.,%（）()\-－—/]+$/.test(c) && !/[：:。]/.test(c) && /[一-龥A-Za-z]/.test(c);
+  }
+  function tsType(c, key) {
+    const bare = c.replace(/[　 ]/g, '');
+    if (/^[一-龥]{2,4}$/.test(bare) && (looksLikeName(bare, true) || (key && /姓名/.test(key)))) return 'PERSON';
+    return 'ORG';
+  }
+  function detectTableSemantics(text, zhiAt) {
+    zhiAt = zhiAt || new Set();
+    const out = [];
+    if (text.indexOf('\t') < 0) return out;
+    const lines = [];
+    for (let p = 0, i; p <= text.length; p = i + 1) {
+      i = text.indexOf('\n', p); if (i < 0) i = text.length;
+      lines.push({ st: p, s: text.slice(p, i) });
+      if (lines.length > 200000) break;
+    }
+    const cellsOf = L => { const r = []; let o = 0; for (const c of L.s.split('\t')) { const t = c.trim(); r.push({ st: L.st + o + c.indexOf(t), t: t }); o += c.length + 1; } return r; };
+    const push = (st, t, type, note, canon) => {
+      const sp = Span(st, st + t.length, type, t, 0.9, note);
+      if (canon) sp.canon = canon;
+      out.push(sp);
+    };
+    let col = -1, colKey = '', colLeft = 0, colMiss = 0;
+    for (const L of lines) {
+      if (L.s.indexOf('\t') < 0) { if (col >= 0 && --colLeft <= 0) col = -1; continue; }
+      const cells = cellsOf(L);
+      // 1) 释义：简称、简称 \t 指 全称（，系…）
+      const def = cells.length >= 2 && !TS_ORG_KEY.test(cells[0].t) && !TS_PERSON_KEY.test(cells[0].t) && !/(?:名称|姓名|简称|全称)$/.test(cells[0].t) && /^指\s*/.exec(cells[1].t);
+      if (def) {
+        const fc = (cells[1].t === '指' && cells[2]) ? cells[2] : cells[1];
+        const off0 = fc === cells[1] ? def[0].length : 0;
+        let full = fc.t.slice(off0).split(/[，,；;。、]/)[0].trim();
+        full = full.replace(/[（(](?:曾用名|原名|原称|以下简称|简称|下称)[^）)]*[）)]$/, '');
+        const fst = fc.st + off0 + fc.t.slice(off0).indexOf(full);
+        if (full.length >= 4 && full.length <= 40 && (ALIAS_SUFFIX.test(full) || /(?:公司|厂|事务所|合伙企业|有限合伙[）)]?|分公司)$/.test(full)) && !isPublicOrg(full)
+            && !/(?:的|控制|拥有|提供|服务|直接|间接|以上|以下|或者|或|及其|等|半数|表决权|持有|依法|设立|指)/.test(full) && !/\s/.test(full)) {
+          push(fst, full, 'ORG', '释义全称');
+          if (text[fst - 1] === '指') zhiAt.add(fst - 1);
+          let o = 0;
+          for (const a0 of cells[0].t.split(/[、，,]|或/)) {
+            const a = a0.trim(); const st = cells[0].st + cells[0].t.indexOf(a0, o) + a0.indexOf(a); o = st - cells[0].st + a.length;
+            if (tsCellOk(a) && !TS_GENERIC.test(a) && !TS_DEF_GENERIC.test(a) && !ROLE_WORD_RE.test(a) && !/(?:人|方|期|日|股东|机构)$/.test(a) && !/^(?:股份|全资|控股|子|母|孙|分|本)公司$/.test(a))
+              push(st, a, 'ORG', '释义简称', full);
+          }
+        }
+        continue;
+      }
+      // 2) 表头：之后各行同一列都是名单
+      const hk = cells.findIndex(c => TS_COL_HEAD.test(c.t));
+      const headerish = hk >= 0 && cells.every((c, j) => j === hk || !c.t || !/^[一-龥]{2,4}$/.test(c.t) || /(?:名称|姓名|关系|比例|金额|性质|类型|职务|任期|性别|年龄|持股|数量|余额|内容|方式|日期|备注|说明|地址|业务|期末|期初|变动|原因|状态|情况)$/.test(c.t));
+      if (headerish && cells.filter(c => /名称|姓名|对方|对手/.test(c.t)).length <= 2) { col = hk; colKey = cells[hk].t; colLeft = 3; colMiss = 0; continue; }
+      if (col >= 0 && cells.length > col) {
+        const c = cells[col];
+        const ent = tsEntity(c.t, /姓名/.test(colKey));
+        if (ent && !isPublicOrg(ent.t)) { push(c.st, ent.t, ent.type, '表头名单'); colMiss = 0; }
+        else if (c.t && ++colMiss >= 2) col = -1;
+        colLeft = 3;
+      }
+      // 3) 键值：中文简称 \t 永辉超市；法定代表人 \t 张轩松；姓名 \t 甲 \t 乙
+      const k = cells[0].t;
+      const isP = TS_PERSON_KEY.test(k) && k.length <= 16, isO = TS_ORG_KEY.test(k) && k.length <= 16;
+      if ((isP || isO) && col < 0) {
+        for (const c of cells.slice(1)) {
+          let o = 0;
+          for (const v0 of (isP ? c.t.split(/[、，,；;]/) : [c.t])) {
+            const v = v0.trim(); if (!tsCellOk(v)) continue;
+            const st = c.st + c.t.indexOf(v0, o) + v0.indexOf(v); o = st - c.st + v.length;
+            if (isP) { const bare = v.replace(/[　 ]/g, ''); if (/^[一-龥]{2,4}$/.test(bare) && (looksLikeName(bare, true) || /[　 ]/.test(v)) && !COMMON_2.has(bare) && !ROLE_WORD_RE.test(bare) && !/(?:秘书|代表|地址|电话|传真|信箱|邮箱)$/.test(bare)) push(st, v, 'PERSON', '表格键值'); else if (/^[A-Z][a-z]+(?: [A-Z][a-z]+){1,2}$/.test(v)) push(st, v, 'PERSON', '表格键值'); }
+            else if (!isPublicOrg(v) && !/\d/.test(v) && (TS_ORG_SUF.test(v) || /^[A-Za-z][A-Za-z .,&()-]{2,60}$/.test(v) || (/(?:简称|缩写)$/.test(k) && /^[一-龥A-Za-z]{2,10}$/.test(v) && !TS_HEADER_WORD.test(v)))) push(st, v, 'ORG', '表格键值');
+          }
+        }
+      }
+    }
+    return out;
   }
 
   function detectOrgs(text, noWrap) {
@@ -3121,6 +3219,14 @@ function luhnOk(d) {
       // "许女士现亦任百度集团…""李先生曾任中国工商银行…"：只留动词后面的部分
       const vcut = /^.*(?:曾任|现任|历任|亦任|担任|兼任|出任|任职于|就职于|加入|供职于|(?:先生|女士)(?=现|亦|曾|历|担|兼|出|任|于|在|自|加入))/.exec(name);
       if (vcut && name.length - vcut[0].length >= 4) name = name.slice(vcut[0].length);
+      else {
+        const pr = new RegExp('^(' + SURNAME_CLASS_SAFE + '[\\u4e00-\\u9fa5]{1,2}?)(?:任|兼任|出任|担任)(?=[\\u4e00-\\u9fa5]{4,})').exec(name);
+        if (pr && looksLikeName(pr[1], true)) {
+          const ps = text.indexOf(name, start);
+          if (ps >= 0) out.push(Span(ps, ps + pr[1].length, 'PERSON', pr[1], 0.86, '任职'));
+          name = name.slice(pr[0].length);
+        }
+      }
       if (name.length < 4 || name.length > 30) continue;
       // 名称主体过长（>8 字）且后缀不是"有限公司"这类强后缀，多半是描述性短语
       const body = name.slice(0, name.length - suf.length);
@@ -4940,6 +5046,12 @@ function luhnOk(d) {
       }
       if (o.mask_person) spans = spans.concat(detectPersons(text, dict), detectSpeakers(text), detectBioPersons(text), detectPlainNames(text));
       if (o.mask_org) spans = spans.concat(detectContextOrgs(text));
+      const defCanon = new Map(), zhiAt = new Set();
+      if (o.mask_org || o.mask_person) {
+        const ts = detectTableSemantics(text, zhiAt).filter(sp => sp.type === 'ORG' ? o.mask_org : o.mask_person);
+        for (const sp of ts) if (sp.canon) defCanon.set(sp.text, sp.canon);
+        spans = spans.concat(ts);
+      }
       if (o.mask_money) {
         spans = spans.concat(detectMoney(text));
         spans = spans.concat(detectCnMoney(text));
@@ -4955,7 +5067,11 @@ function luhnOk(d) {
       // 公共机构（大学、监管、交易所、法院、政府、行业协会）默认不脱：它们不是客户隐私，换掉反而让 AI 读不懂履历和监管语境；
       // 用户自己加进名单的照脱
       spans = spans.filter(sp => saneSpan(sp, o));
+      // 释义行"简称\t指全称"：别的规则把"指"吃进了公司名，去掉
+      if (zhiAt.size) for (const sp of spans) if (sp.type === 'ORG' && zhiAt.has(sp.start) && sp.text.length > 5) { sp.start++; sp.text = sp.text.slice(1); }
       spans = resolveOverlaps(spans);
+      // 释义表里定义过的简称：别的规则先认出来的同名片段，也归到同一个全称
+      if (defCanon.size) for (const sp of spans) if ((sp.type === 'ORG' || sp.type === 'PERSON') && defCanon.has(sp.text) && (!sp.canon || sp.type === 'PERSON')) { sp.type = 'ORG'; sp.role = null; sp.canon = defCanon.get(sp.text); }
 
       // 简称归并（同一实体只用一个代号）
       // 它要做"每个机构 × 全文扫描"，只在小文档上跑；
@@ -5015,7 +5131,7 @@ function luhnOk(d) {
       }
 
       // 最后一道把关（后补的简称、扩散也要过一遍）
-      spans = spans.filter(sp => saneSpan(sp, o));
+      spans = spans.filter(sp => saneSpan(sp, o, true));
 
       // 类型开关
       spans = spans.filter(sp => {
@@ -5034,11 +5150,13 @@ function luhnOk(d) {
       // 动词或引导词被吞进机构名："担任投资基金" / "开户行中国工商银行"
       for (const sp of spans) {
         if (sp.type !== 'ORG') continue;
+        if (zhiAt.has(sp.start) && sp.text[0] === '指' && sp.text.length > 5) { sp.start++; sp.text = sp.text.slice(1); }
         const mm = /^(?:开户行|开户银行|担任|任职于|任职|加入|就职于|供职于|曾任|现任|历任|兼任|毕业于|任|于|在)/.exec(sp.text);
         if (mm && sp.text.length - mm[0].length >= 4) { sp.start += mm[0].length; sp.text = sp.text.slice(mm[0].length); }
         else if (mm) sp._drop = true;
       }
       spans = spans.filter(sp => !sp._drop && !(sp.type === 'ORG' && LEX.GENERIC && LEX.GENERIC.has(sp.text)));
+      spans = spans.filter(sp => saneSpan(sp, o, true));   // 去掉"任/于"之后再把关一次（"任香港大学"→"香港大学"是公共机构）
       // 泛指 + 机构后缀不是具体机构：客户证券账户 / 对方银行 / 本基金 / 某保险
       spans = spans.filter(sp => !(sp.type === 'ORG' && sp.text.length <= 6 &&
         /^(?:客户|我方|对方|本|该|其|各|某|相关|其他|主要|部分|多家|一家|这家|那家|境内|境外|国内|海外)/.test(sp.text)));

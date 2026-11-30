@@ -8,7 +8,7 @@
 import os
 import time
 
-VERSION = "v2.9.1"
+VERSION = "v2.10"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -58,6 +58,18 @@ def main():
         z.writestr(zipfile.ZipInfo("脱敏工作台.html", date_time=time.localtime()[:6]), out.encode("utf-8"), zipfile.ZIP_DEFLATED)
         with open(os.path.join(HERE, "使用说明.txt"), encoding="utf-8") as f:
             z.writestr(zipfile.ZipInfo("使用说明.txt", date_time=time.localtime()[:6]), f.read().encode("utf-8"), zipfile.ZIP_DEFLATED)
+        # 团队/服务器批量处理：命令行版（需要 Node.js 18+），和网页版同一个引擎
+        for n in ("cli.js", "engine.js", "lexicon.js", "pdf.js"):
+            with open(os.path.join(HERE, n), encoding="utf-8") as f:
+                z.writestr(zipfile.ZipInfo("命令行版/" + n, date_time=time.localtime()[:6]), f.read().encode("utf-8"), zipfile.ZIP_DEFLATED)
+        z.writestr(zipfile.ZipInfo("命令行版/使用方法.txt", date_time=time.localtime()[:6]), (
+            "命令行批量处理（适合团队、内网服务器、定时任务；需要 Node.js 18 以上）\n\n"
+            "1) 批量脱敏一个文件夹：\n   node cli.js mask 待处理文件夹 -o 输出文件夹 --vault 项目A.vault.json --names 客户名单.txt\n"
+            "2) 只看会替换什么：\n   node cli.js scan 文件或文件夹\n"
+            "3) 把 AI 返回的结果还原：\n   node cli.js restore AI结果文件夹 -o 还原文件夹 --vault 项目A.vault.json\n\n"
+            "支持 txt/md/csv/tsv/json/log、pdf（输出文字）、docx/xlsx/pptx。\n"
+            "名单每行一个，人名写成 人:张三，其余按机构。输出文件夹里有 脱敏记录.csv（不含原文）。\n"
+            "vault 文件就是还原对照，请妥善保管，不要和脱敏文件一起发出。全程不联网。\n").encode("utf-8"), zipfile.ZIP_DEFLATED)
 
     # 校验和：发布时附在 Release 里，用户可核对下载的文件没被篡改
     import hashlib

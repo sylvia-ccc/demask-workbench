@@ -114,6 +114,38 @@ const ok = (c, m) => { if (c) pass++; else { fail++; console.log('✗ ' + m); } 
     for (const t of ['杜邦\n首席执行官', '江苏\n董事长表示', '姓名\t金额\t股份', '联系人\t董事长\t财务总监', '易于先生，您好', '周先生物学', '马先生产']) ok(mk(t) === t, '普通文字被误脱：' + mk(t));
   }
 
+  // ---- v2.10 表格语义 ----
+  {
+    const mk = t => E.createEngine().mask(t, {});
+    const a = mk('鱼跃科技\t指江苏鱼跃科技发展有限公司，系本公司控股股东\n本公司、股份公司\t指江苏鱼跃医疗设备股份有限公司\n鱼跃科技持有本公司股份。');
+    ok(!/鱼跃科技/.test(a.masked) && /本公司、股份公司/.test(a.masked), '释义表简称不对：' + a.masked);
+    const al = a.entities.filter(x => x.text === '鱼跃科技' || x.text === '江苏鱼跃科技发展有限公司').map(x => x.token);
+    ok(new Set(al).size === 1, '释义简称和全称不是同一个代号');
+    const b = mk('其他关联方名称\t其他关联方与本企业关系\n江苏双凤木业有限公司\t实际控制人直系亲属控制的公司\n吴群\t本公司董事长\n合计\t-');
+    ok(!/双凤木业|吴群/.test(b.masked) && /合计/.test(b.masked), '表头名单列不对：' + b.masked);
+    const c = mk('公司的中文简称\t永辉超市\n公司的法定代表人\t张轩松\n姓名\t黄晓枫\t-\n联系地址\t福建省福州市\n电话\t0591-83962802');
+    ok(!/永辉超市|张轩松|黄晓枫/.test(c.masked) && /联系地址/.test(c.masked) && /电话/.test(c.masked), '键值表不对：' + c.masked);
+    ok(/深圳证券交易所 http:\/\/www\.szse\.cn/.test(mk('深圳证券交易所 http://www.szse.cn').masked), '公共网站网址默认保留');
+    const r = E.createEngine(); const t = '鱼跃科技\t指江苏鱼跃科技发展有限公司\n姓名\t李　岷'; const rr = r.restore(r.mask(t, {}).masked);
+    ok(rr === '江苏鱼跃科技发展有限公司\t指江苏鱼跃科技发展有限公司\n姓名\t李　岷', '表格还原不对（简称按设计还原成全称）：' + JSON.stringify(rr));
+  }
+
+  // ---- v2.10 核查反例 ----
+  {
+    const mk = t => E.createEngine().mask(t, {}).masked;
+    ok(!/13800138000|110101199003078888|zs@qq\.com/.test(mk('https://www.gov.cn/login?email=zs@qq.com&phone=13800138000&id=110101199003078888')), '公共网址里的个人信息泄露');
+    for (const t of ['子公司\t指发行人直接或间接控制的公司', '控股子公司\t指鑫达科技拥有半数以上表决权的公司', '中介机构\t指为发行人提供服务的会计师事务所', '姓名\t职务\n合 计\t-\n小 计\t-\n备 注\t-', '中文简称\t同上']) ok(mk(t) === t, '通用释义/表头被误脱：' + mk(t));
+    for (const t of ['鑫达超市\t指鑫达商贸有限公司', '鑫达\t指鑫达科技股份有限公司（曾用名：鑫达有限）', '鑫达\t指\t鑫达科技股份有限公司', '李宁\t指李宁（中国）体育用品有限公司']) {
+      const m = E.createEngine().mask(t, {});
+      ok(/^【企业A】\t指\t?【企业A】/.test(m.masked), '释义简称/全称不对：' + m.masked);
+    }
+    ok(mk('公司名称\t指尖科技有限公司') === '公司名称\t【企业A】', '"指"开头的公司名被切：' + mk('公司名称\t指尖科技有限公司'));
+    ok(!/指南针/.test(mk('合作方 指南针软件有限公司')), '"指南针"漏脱');
+    ok(!/李四|张三/.test(mk('李四任香港大学理学院院长；张三任香港大学')) && /香港大学/.test(mk('张三任香港大学')), '任职句人名/公共机构处理不对');
+    const r = E.createEngine(); const m = r.mask('华为云\t指华为云计算技术有限公司\n华为云今年增长', {});
+    ok(new Set(m.entities.map(x => x.token)).size === 1, '简称和全称代号不一致：' + m.masked);
+  }
+
   // ---- 规则包 ----
   {
     const a = E.createEngine();
