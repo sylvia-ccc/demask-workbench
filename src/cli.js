@@ -4,7 +4,7 @@
 
    用法：
      node cli.js mask <文件或文件夹...> -o <输出文件夹> [--vault 项目.vault.json] [--names 名单.txt]
-                    [--public] [--date-shift] [--money keep|scale|bucket|hash]
+                    [--public] [--date-shift] [--money keep|scale|bucket|hash] [--preset bank|securities|insurance|enterprise]
      node cli.js restore <文件或文件夹...> -o <输出文件夹> --vault 项目.vault.json
      node cli.js scan <文件或文件夹...>        只检查，不输出文件：列出会被替换的内容
 
@@ -34,6 +34,7 @@ function parseArgs(argv) {
     else if (x === '--public') a.public = true;
     else if (x === '--date-shift') a.dateShift = true;
     else if (x === '--money') a.money = argv[++i];
+    else if (x === '--preset') a.preset = argv[++i];
     else if (x === '-h' || x === '--help') a.cmd = 'help';
     else a.inputs.push(x);
   }
@@ -92,6 +93,12 @@ async function main() {
   if (a.public) opts.mask_public = true;
   if (a.dateShift) opts.date_shift = true;
   if (a.money) opts.num_mode = a.money;
+  if (a.preset) {
+    if (!E.PRESETS[a.preset]) { console.error('没有这个行业模板：' + a.preset + '（可选 ' + Object.keys(E.PRESETS).join(' / ') + '）'); process.exit(1); }
+    const r = E.applyPreset(eng, a.preset);
+    Object.assign(opts, r.opts);
+    console.log('已套用行业模板：' + E.PRESETS[a.preset].label);
+  }
   eng.setOpts(opts);
 
   if (a.names) {
@@ -106,7 +113,7 @@ async function main() {
 
   const files = listFiles(a.inputs);
   if (a.out) fs.mkdirSync(a.out, { recursive: true });
-  const rows = [['时间', '原文件校验码(SHA-256前16位)', '输出文件', '替换数量', '各类数量', '残留提示', '输出校验码(SHA-256)', '说明']];
+  const rows = [['时间', '原文件校验码(SHA-256前16位)', '输出文件', '替换数量', '各类数量', '金融分级(JR/T 0171)', '残留提示', '输出校验码(SHA-256)', '说明']];
   let ok = 0, bad = 0;
 
   for (const f of files) {
@@ -152,17 +159,18 @@ async function main() {
       let p = path.join(a.out, outName), k = 2;
       while (fs.existsSync(p)) p = path.join(a.out, outName.replace(/(\.[^.]+)$/, '-' + (k++) + '$1'));
       fs.writeFileSync(p, outBuf);
-      const counts = {};
-      if (Array.isArray(ents)) for (const x of ents) counts[x.type] = (counts[x.type] || 0) + 1;
+      const counts = {}, fin = {};
+      if (Array.isArray(ents)) for (const x of ents) { counts[x.type] = (counts[x.type] || 0) + 1; const c = E.finClass(x.type, x.note); fin[c] = (fin[c] || 0) + 1; }
       rows.push([new Date().toISOString(), sha256(buf).slice(0, 16), path.basename(p), ents.length,
         Object.entries(counts).map(([t, n]) => ((E.TYPES[t] && E.TYPES[t].label) || t) + ' ' + n).join('；'),
+        ['C3', 'C2', 'C1', 'BIZ'].filter(c => fin[c]).map(c => E.FIN_CLASS_LABEL[c] + ' ' + fin[c]).join('；'),
         residual.length, sha256(outBuf), note]);
       console.log('脱敏 ' + base + ' → ' + path.basename(p) + '（' + ents.length + ' 处' + (residual.length ? '，残留提示 ' + residual.length + ' 条，请人工看一眼' : '') + '）');
       ok++;
     } catch (e) {
       bad++;
       console.error('失败 ' + base + '：' + (e && e.message || e));
-      if (a.cmd === 'mask') rows.push([new Date().toISOString(), sha256(buf).slice(0, 16), '', '', '', '', '', '失败：' + (e && e.message || e)]);
+      if (a.cmd === 'mask') rows.push([new Date().toISOString(), sha256(buf).slice(0, 16), '', '', '', '', '', '', '失败：' + (e && e.message || e)]);
     }
   }
   if (eng.flushSave) eng.flushSave();

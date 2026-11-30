@@ -520,6 +520,14 @@
             </div>
           </details>
           <details style="margin-top:6px;font-size:12px">
+            <summary style="cursor:pointer;color:var(--accent-2)">行业模板：一键套用常见内部编号规则</summary>
+            <div style="color:var(--muted);margin:6px 0;line-height:1.7">按行业打开对应的识别范围，并加入该行业常见的编号规则（客户号、借据号、报案号、订单号、工号、薪资等）。规则加进当前项目，可在自定义规则里删改。</div>
+            <div style="display:flex;gap:6px;align-items:center">
+              <select id="presetSel" style="font-size:12px;padding:3px 6px"></select>
+              <button class="btn" id="btnPreset">套用</button>
+            </div>
+          </details>
+          <details style="margin-top:6px;font-size:12px">
             <summary style="cursor:pointer;color:var(--accent-2)">规则包：团队共用一套名单和规则</summary>
             <div style="color:var(--muted);margin:6px 0;line-height:1.7">把当前的客户名单、自定义规则、放行和忽略名单打成一个文件，发给同事导入即可。名单本身是敏感信息，建议设口令。</div>
             <div style="display:flex;gap:6px;align-items:center">
@@ -1087,6 +1095,13 @@ function typeCounts(ents) {
   for (const e of ents || []) { const k = e.type + ':' + (e.token || e.text); if (seen[k]) continue; seen[k] = 1; out[e.type] = (out[e.type] || 0) + 1; }
   return out;
 }
+// 按《个人金融信息保护技术规范》JR/T 0171-2020 汇总（去重后的实体数）
+function finCounts(ents) {
+  const seen = {}, out = {};
+  for (const e of ents || []) { const k = e.type + ':' + (e.token || e.text); if (seen[k]) continue; seen[k] = 1; const c = DemaskEngine.finClass(e.type, e.note); out[c] = (out[c] || 0) + 1; }
+  return out;
+}
+function fText(f) { return ['C3', 'C2', 'C1', 'BIZ'].filter(c => f && f[c]).map(c => DemaskEngine.FIN_CLASS_LABEL[c] + ' ' + f[c]).join('、'); }
 async function recordOut(action, payload, extra) {
   if (!STORE) return;
   const r = state.lastResult || {};
@@ -1098,6 +1113,7 @@ async function recordOut(action, payload, extra) {
     c: (extra && extra.chars) || (r.stats ? r.stats.chars : 0),
     e: (extra && extra.entities != null) ? extra.entities : (r.stats ? r.stats.entities : 0),
     k: (extra && extra.types) || typeCounts(state.entities),
+    f: (extra && extra.types) ? {} : finCounts(state.entities),
     pend: (extra && extra.pend != null) ? extra.pend : (state.suggestions || []).length,
     res: (extra && extra.res != null) ? extra.res : (state.residual || []).length,
     h: await sha16(payload),
@@ -1137,18 +1153,18 @@ function renderAudit() {
   }).join('');
 }
 function auditCsv() {
-  const head = ['时间', '项目', '动作', '对象', '字数', '替换处数', '按类型', '待确认', '残留提示', '校验码(SHA-256前16位)', '备注'];
+  const head = ['时间', '项目', '动作', '对象', '字数', '替换处数', '按类型', '金融分级(JR/T 0171)', '待确认', '残留提示', '校验码(SHA-256前16位)', '备注'];
   // 以 = + - @ 开头的字段在 Excel 里会被当成公式执行：前面加单引号
   const q = v => { let x = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(x)) x = "'" + x; return '"' + x.replace(/"/g, '""') + '"'; };
-  const lines = [head.map(q).join(',')].concat(auditRows().map(a => [a.t, a.p, a.a || '脱敏', a.n || '', a.c, a.e, kText(a.k), a.pend || 0, a.res || 0, a.h || '', a.x || ''].map(q).join(',')));
+  const lines = [head.map(q).join(',')].concat(auditRows().map(a => [a.t, a.p, a.a || '脱敏', a.n || '', a.c, a.e, kText(a.k), fText(a.f), a.pend || 0, a.res || 0, a.h || '', a.x || ''].map(q).join(',')));
   return '﻿' + lines.join('\r\n');
 }
 function auditHtml() {
   const rows = auditRows();
-  const tr = rows.map(a => `<tr><td>${esc(new Date(a.t).toLocaleString('zh-CN'))}</td><td>${esc(a.p)}</td><td>${esc(a.a || '脱敏')}</td><td>${esc(a.n || '')}</td><td>${a.e}</td><td>${esc(kText(a.k))}</td><td>${a.pend || 0}</td><td>${a.res || 0}</td><td class="m">${esc(a.h || '')}</td></tr>`).join('');
+  const tr = rows.map(a => `<tr><td>${esc(new Date(a.t).toLocaleString('zh-CN'))}</td><td>${esc(a.p)}</td><td>${esc(a.a || '脱敏')}</td><td>${esc(a.n || '')}</td><td>${a.e}</td><td>${esc(kText(a.k))}</td><td>${esc(fText(a.f))}</td><td>${a.pend || 0}</td><td>${a.res || 0}</td><td class="m">${esc(a.h || '')}</td></tr>`).join('');
   return `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>脱敏记录</title><style>body{font:13px/1.6 -apple-system,"PingFang SC",sans-serif;margin:32px;color:#1d2733}h1{font-size:18px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #d8dee6;padding:5px 8px;text-align:left;vertical-align:top}th{background:#f3f6f9}.m{font-family:ui-monospace,Menlo,monospace;font-size:11.5px}p{color:#5b6775}</style></head><body>
-<h1>脱敏记录</h1><p>导出时间：${esc(new Date().toLocaleString('zh-CN'))}　·　共 ${rows.length} 条　·　本记录只含时间、项目、动作、数量和校验码，不含任何原文或脱敏内容。校验码为发出内容的 SHA-256 前 16 位，可用于核对某一版本是否与记录一致。</p>
-<table><thead><tr><th>时间</th><th>项目</th><th>动作</th><th>对象</th><th>替换</th><th>按类型</th><th>待确认</th><th>残留提示</th><th>校验码</th></tr></thead><tbody>${tr}</tbody></table></body></html>`;
+<h1>脱敏记录</h1><p>导出时间：${esc(new Date().toLocaleString('zh-CN'))}　·　共 ${rows.length} 条　·　本记录只含时间、项目、动作、数量和校验码，不含任何原文或脱敏内容。金融分级按《个人金融信息保护技术规范》（JR/T 0171-2020）默认对应：C3 为鉴别信息，C2 为可识别身份与金融状况的信息，最终以机构自身分级制度为准。校验码为发出内容的 SHA-256 前 16 位，可用于核对某一版本是否与记录一致。</p>
+<table><thead><tr><th>时间</th><th>项目</th><th>动作</th><th>对象</th><th>替换</th><th>按类型</th><th>金融分级</th><th>待确认</th><th>残留提示</th><th>校验码</th></tr></thead><tbody>${tr}</tbody></table></body></html>`;
 }
 function download(name, data, type) {
   const a = document.createElement('a');
@@ -1164,6 +1180,23 @@ $('#btnClearAudit').onclick = () => {
   renderAudit();
   toast('已清空');
 };
+
+/* ---------------- 行业模板 ---------------- */
+(function () {
+  const sel = $('#presetSel');
+  if (!sel) return;
+  sel.innerHTML = Object.keys(DemaskEngine.PRESETS).map(k => `<option value="${k}">${esc(DemaskEngine.PRESETS[k].label)}</option>`).join('');
+  $('#btnPreset').onclick = () => {
+    try {
+      const r = DemaskEngine.applyPreset(eng, sel.value);
+      Object.assign(state.opts, r.opts);
+      document.querySelectorAll('#scopeChips .chip').forEach(c => { if (c.dataset.k in r.opts) c.classList.toggle('on', !!r.opts[c.dataset.k]); });
+      if (typeof renderRules === 'function') renderRules();
+      state.lastInput = ''; runMask(); syncHint();
+      toast('已套用「' + DemaskEngine.PRESETS[sel.value].label + '」' + (r.rules ? '，新增 ' + r.rules + ' 条规则' : '，规则已在项目里'));
+    } catch (e) { toast(e.message || String(e)); }
+  };
+})();
 
 /* ---------------- 规则包 ---------------- */
 $('#btnPackOut').onclick = async () => {

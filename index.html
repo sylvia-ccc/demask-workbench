@@ -315,7 +315,7 @@
     脱敏工作台
   </div>
   <span class="tag">离线单文件 · 不联网</span>
-  <span class="ver" id="ver">v2.10</span>
+  <span class="ver" id="ver">v2.11</span>
   <div class="spacer"></div>
   <div class="proj">
     <div class="proj-btn" id="projBtn" title="切换项目：每个项目一套独立的映射">
@@ -517,6 +517,14 @@
               <button class="btn" id="dictBulkGo">导入</button>
               <label class="btn" style="cursor:pointer">从文件导入<input type="file" id="dictFile" accept=".txt,.csv,.xlsx" style="display:none"></label>
               <span style="color:var(--faint)">txt / csv / xlsx，自动跳过数字和表头</span>
+            </div>
+          </details>
+          <details style="margin-top:6px;font-size:12px">
+            <summary style="cursor:pointer;color:var(--accent-2)">行业模板：一键套用常见内部编号规则</summary>
+            <div style="color:var(--muted);margin:6px 0;line-height:1.7">按行业打开对应的识别范围，并加入该行业常见的编号规则（客户号、借据号、报案号、订单号、工号、薪资等）。规则加进当前项目，可在自定义规则里删改。</div>
+            <div style="display:flex;gap:6px;align-items:center">
+              <select id="presetSel" style="font-size:12px;padding:3px 6px"></select>
+              <button class="btn" id="btnPreset">套用</button>
             </div>
           </details>
           <details style="margin-top:6px;font-size:12px">
@@ -2195,7 +2203,7 @@
     '邴虞苟臧韶';
   // 也是常用字的姓（管理/时间/明确/华东/路径…）：只在强引导（职务、名单、称谓、由…担任）后才认
   // 歧义档姓打头的常用词：命中就不是人名
-  const AMBIG_WORDS = new Set(('管理 管控 管道 管辖 解决 解释 解读 单位 单独 单价 单店 车辆 车间 车型 包括 包装 包含 路径 路线 路演 齐全 时间 时候 时期 时代 时点 景气 简单 简称 简要 房地 房产 华东 华南 华北 华中 华西 华为 华夏 华润 连续 连锁 连接 应收 应付 应当 应用 应对 关于 关注 关联 关系 关键 明确 明年 明细 明显 符合 费用 费率 相关 相应 相比 查询 查看 荣誉 宫格 门店 门槛 门户 尚未 尚需 古典 艾瑞 商品 商业 商务 商誉 麻烦 燕麦 伏笔 乐观 昌盛 冷链 冷却 那些 那么 税务 税收 税率 税前 税后 权益 权利 权限 皮肤 毕业 丰富 丰田 康复 洪水 鲁棒 习惯 边际 边界 童装 宁可 危机 危险 兰州 迟滞 项目 季度 纪要 纪律 储备 储能 焦点 凌晨 薄弱 庞大 谈判 谈话 施工 施行 牛市 游戏 游客 颜色 卓越 衡量 廉洁 舒适 辛苦 蓝图 幸运 揭示 庄园 苗头 伊始 丛林 甘肃 池子 麦当 乔迁 成本 成功 成立 成长 成为 成交 成熟 成果 成员 盛行 盛大 区域').split(' '));
+  const AMBIG_WORDS = new Set(('于保 于到 于每 于收 于本 于该 于其 于次 于当 于上 于下 于此 于前 于后 于事 于出 于发 于签 于合 于期 于规 于约 于正 于交 于银 于贵 于甲 于乙 向保 向银 向公 向贵 向本 向该 向其 向对 向甲 向乙 向投 向被 向付 向收 向出 向债 向我 任何 任一 任意 任职 方应 方面 方式 方案 方可 方能 方为 方须 方在 方于 高于 高出 高达 高额 付款 付清 付讫 付息 在收 在本 在保 在该 在其 在此 在到 在每 对本 对该 对其 对方 以上 以下 以其 及时 及其 应在 应当 应于 应按 应向 应将 应对 应由 应为 应该 应付 应收 应予 应用 应以 应及 应根 应自 应在收 应当在 管理 管控 管道 管辖 解决 解释 解读 单位 单独 单价 单店 车辆 车间 车型 包括 包装 包含 路径 路线 路演 齐全 时间 时候 时期 时代 时点 景气 简单 简称 简要 房地 房产 华东 华南 华北 华中 华西 华为 华夏 华润 连续 连锁 连接 应收 应付 应当 应用 应对 关于 关注 关联 关系 关键 明确 明年 明细 明显 符合 费用 费率 相关 相应 相比 查询 查看 荣誉 宫格 门店 门槛 门户 尚未 尚需 古典 艾瑞 商品 商业 商务 商誉 麻烦 燕麦 伏笔 乐观 昌盛 冷链 冷却 那些 那么 税务 税收 税率 税前 税后 权益 权利 权限 皮肤 毕业 丰富 丰田 康复 洪水 鲁棒 习惯 边际 边界 童装 宁可 危机 危险 兰州 迟滞 项目 季度 纪要 纪律 储备 储能 焦点 凌晨 薄弱 庞大 谈判 谈话 施工 施行 牛市 游戏 游客 颜色 卓越 衡量 廉洁 舒适 辛苦 蓝图 幸运 揭示 庄园 苗头 伊始 丛林 甘肃 池子 麦当 乔迁 成本 成功 成立 成长 成为 成交 成熟 成果 成员 盛行 盛大 区域').split(' '));
   const SURNAMES_AMBIG = '易成盛项季纪储焦凌薄庞谈施牛游颜卓衡廉舒辛蓝幸揭庄苗伊丛楚甘池麦乔管解单车包路齐时景简房华连应关明符费相查荣宫门尚古翁艾商麻燕伏乐昌冷那税权皮毕丰康洪鲁习边童宁危兰迟';
 
   const TITLE_SUFFIX = [
@@ -2404,6 +2412,7 @@
   function looksLikeName(s, strong) {
     if (!s || s.length < 2 || s.length > 4) return false;
     if (SURNAMES.indexOf(s[0]) < 0 && !(strong && SURNAMES_AMBIG.indexOf(s[0]) >= 0)) return false;
+    if (AMBIG_WORDS.has(s.slice(0, 2))) return false;   // "于保险""向保险人""任何""高于"：介词、副词开头的常用词
     if (SURNAMES.indexOf(s[0]) < 0) {
       // 歧义档：时间 / 管理层 / 项目组 / 华东区 / 季度复盘 / 华为
       if (AMBIG_WORDS.has(s.slice(0, 2))) return false;
@@ -2435,7 +2444,7 @@
       out.push(Span(st, st + name.length, 'PERSON', name, 0.9, '履历'));
     }
     // 年报董监高简历：名字单独一行（常带全角空格"李　岷"），下一行是履历
-    const hdr = new RegExp('(?:^|\\n)[ \\t]*(' + SURNAME_CLASS_SAFE + '(?:[　 ]{1,2})?[\\u4e00-\\u9fa5]{1,2})[ \\t　]*(?:先生|女士)?[ \\t　]*\\n(?=[ \\t]*(?:现任|曾任|历任|本公司|本行|男[，,\\s]|女[，,\\s]|自 ?\\d|(?:19|20)\\d{2} ?年|中国国籍))', 'g');
+    const hdr = new RegExp('(?:^|\\n)[ \\t]{0,8}(' + SURNAME_CLASS_SAFE + '(?:[　 ]{1,2})?[\\u4e00-\\u9fa5]{1,2})[ \\t　]{0,4}(?:先生|女士)?[ \\t　]{0,4}\\n(?=[ \\t]{0,8}(?:现任|曾任|历任|本公司|本行|男[，,\\s]|女[，,\\s]|自 ?\\d|(?:19|20)\\d{2} ?年|中国国籍))', 'g');
     while ((m = hdr.exec(text)) !== null) {
       const name = m[1];
       const bare = name.replace(/[　 ]/g, '');
@@ -2457,7 +2466,7 @@
       tt.lastIndex = st + name.length;
     }
     // 年报董监高表格：名字和职务粘在一起，后面跟性别（"闫小雷非执行董事\t男 1975 年"）
-    const glued = new RegExp('(?:^|\\n)[ \\t]*(' + SURNAME_CLASS + '(?:[　 ])?[\\u4e00-\\u9fa5]{1,2}?)(?:非执行董事|执行董事|独立非执行董事|独立董事|职工代表监事|职工监事|监事会主席|副董事长|董事长|董事|监事|副总经理|总经理|副总裁|总裁|财务总监|董事会秘书|首席[\\u4e00-\\u9fa5]{2,4}官)[ \\t]+(?:男|女)(?![\\u4e00-\\u9fa5])', 'g');
+    const glued = new RegExp('(?:^|\\n)[ \\t]{0,8}(' + SURNAME_CLASS + '(?:[　 ])?[\\u4e00-\\u9fa5]{1,2}?)(?:非执行董事|执行董事|独立非执行董事|独立董事|职工代表监事|职工监事|监事会主席|副董事长|董事长|董事|监事|副总经理|总经理|副总裁|总裁|财务总监|董事会秘书|首席[\\u4e00-\\u9fa5]{2,4}官)[ \\t]+(?:男|女)(?![\\u4e00-\\u9fa5])', 'g');
     while ((m = glued.exec(text)) !== null) {
       const name = m[1];
       if (COMMON_2.has(name.replace(/[　 ]/g, ''))) continue;
@@ -2565,7 +2574,7 @@
   const SPEAKER_LABEL = /^(?:周[一二三四五六日天末]|星期[一二三四五六日天]|上午|中午|下午|晚上|早上|傍晚|今天|明天|昨天|后天|本周|下周|上周|本月|下月|上月|今年|明年|去年|本季|全年|上半年|下半年|主持人?|参会人?员?|与会人?员?|出席|列席|记录人?|时间|地点|议题|主题|结论|备注|问|答|提问|回答|总结|会议|纪要|附件|日期|事项|决议|待办|行动项|下一步|背景|目的|说明|发言|嘉宾|专家|客户|我方|对方|甲方|乙方|公司|项目|标的|来源|摘要|要点|问题|风险|建议|结果|状态|负责人|联系人|电话|邮箱|地址|网址|注|按|即|其中|合计|小计|总计|单位|金额)$/;
   function detectSpeakers(text) {
     const found = new Map();      // 名字 -> 出现为发言人的次数
-    const lineRe = /(^|\n)[ \t]*([一-龥]{2,4}|[A-Z][a-z]+(?: [A-Z][a-z]+){1,2})[ \t]*(?:[（(][^）)\n]{1,30}[）)])?[ \t]*(?:([:：])|(?:\d{4}[-/年.]\d{1,2}[-/月.]\d{1,2}日?[ \t]+)?\d{1,2}:\d{2}(?::\d{2})?[ \t]*(?=\n|$))/g;
+    const lineRe = /(^|\n)[ \t]{0,8}([一-龥]{2,4}|[A-Z][a-z]+(?: [A-Z][a-z]+){1,2})[ \t]{0,8}(?:[（(][^）)\n]{1,30}[）)])?[ \t]{0,8}(?:([:：])|(?:\d{4}[-/年.]\d{1,2}[-/月.]\d{1,2}日?[ \t]+)?\d{1,2}:\d{2}(?::\d{2})?[ \t]{0,8}(?=\n|$))/g;
     let m;
     while ((m = lineRe.exec(text)) !== null) {
       const name = m[2];
@@ -2824,7 +2833,7 @@ function luhnOk(d) {
     add(/(?<![\d-])(?:\d{4}[ -]){2,4}\d{1,7}(?![\d-])/g, 'BANK', 0.7,
       s => { const d = s.replace(/\D/g, ''); return d.length >= 15 && d.length <= 19; }, '分组账号');
     add(/(?<![0-9A-Z])[0-9A-HJ-NPQRTUWXY]{18}(?![0-9A-Z])/g, 'USCC', 0.95, usccOk, '校验位通过');
-    add(/(?:统一社会信用代码|信用代码|纳税人识别号)\s*[:：]?\s*([0-9A-Z]{15,20})/g, 'USCC', 0.85, null, '语境');
+    add(/(?:统一社会信用代码|信用代码|纳税人识别号)\s{0,4}[:：]?\s{0,4}([0-9A-Z]{15,20})/g, 'USCC', 0.85, null, '语境');
     // 无后缀公司名：合作方为优鲜科技 / 供应商百佳供应链
     add(/(?:合作方为|合作方是|供应商为|供应商是|客户为|客户是|对方为|买方为|卖方为|甲方为|乙方为|交易对手为)\s*([\u4e00-\u9fa5]{2,6}(?:科技|供应链|贸易|实业|控股|电子|材料|机械|食品|医药|网络|数据|软件|物流|传媒|能源|环保|建设|装饰|咨询|服务))/g,
       'ORG', 0.78, null, '引导词+行业后缀');
@@ -2850,7 +2859,7 @@ function luhnOk(d) {
     add(/\b[A-Za-z0-9-]+\.(?:internal|local|corp|lan|intra)\b/g, 'IP', 0.8, null, '');
     add(/https?:\/\/[^\s，。、；）)"']+/g, 'URL', 0.9, null, '');
     // 裸域名：VPN 入口 vpn.crv-internal.com
-    add(/(?:VPN|入口|域名|网址|登录地址|访问地址)\s*[:：]?\s*([a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)+\.(?:com|cn|net|io|co|org|com\.cn))/gi,
+    add(/(?:VPN|入口|域名|网址|登录地址|访问地址)\s{0,4}[:：]?\s{0,4}([a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)+\.(?:com|cn|net|io|co|org|com\.cn))/gi,
       'URL', 0.85, null, '域名语境');
     add(/(?<![京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼])[京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼][A-HJ-NP-Z][A-HJ-NP-Z0-9]{5,6}/g,
       'PLATE', 0.9, null, '');
@@ -2881,19 +2890,19 @@ function luhnOk(d) {
     // IBAN（跨境交易收款账户）：mod-97 校验
     add(/\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){2,7}(?:\s?[A-Z0-9]{1,4})?\b/g, 'BANK', 0.95, ibanOk, 'IBAN 校验通过');
     // SWIFT / BIC：必须有语境，8 或 11 位
-    add(/(?:SWIFT(?:\s*Code)?|BIC|Swift\s*Code|银行代码|SWIFT码)\s*[:：]?\s*([A-Z]{4}[A-Z]{2}[A-Z0-9]{2}(?:[A-Z0-9]{3})?)\b/g, 'BANK', 0.9, null, 'SWIFT 语境');
+    add(/(?:SWIFT(?:\s*Code)?|BIC|Swift\s*Code|银行代码|SWIFT码)\s{0,4}[:：]?\s{0,4}([A-Z]{4}[A-Z]{2}[A-Z0-9]{2}(?:[A-Z0-9]{3})?)\b/g, 'BANK', 0.9, null, 'SWIFT 语境');
     // 云厂商与常见平台密钥（补：Google AIza、GitHub PAT、阿里云 LTAI、腾讯云 AKID、Bearer）
     add(/(?:AIza[0-9A-Za-z_-]{35}|github_pat_[A-Za-z0-9_]{20,}|LTAI[A-Za-z0-9]{12,24}|AKID[A-Za-z0-9]{32})/g, 'SECRET', 1, null, '平台密钥');
     add(/\b[Bb]earer\s+([A-Za-z0-9._~+\/-]{16,}=*)/g, 'SECRET', 0.95, secretPlausible, 'Bearer');
     // 中文密码 / 口令 / 验证码：只换值，键名留着，AI 才看得懂上下文
     add(/(?:登录密码|初始密码|支付密码|交易密码|资金密码|密码|口令|验证码|动态码|PIN码?|pin码?)\s*(?:是|为)?\s*[:：=]?\s*([A-Za-z0-9!@#$%^&*._\-+=]{4,32})/g, 'SECRET', 0.9, secretPlausible, '中文密码');
     // 账号类（金融场景重点：证券账户、资金账号、股东账户）
-    add(/(?:证券账户|证券账号|资金账号|资金账户|股东账户|股东代码|基金账户|期货账户|客户号|客户编号|QQ号?|微信号|微信|WeChat|工号|员工编号|员工号|会员号|会员卡号|学号|社保号|社保卡号|医保卡号|公积金账号)\s*[:：]?\s*([A-Za-z0-9][A-Za-z0-9_-]{4,24})/g,
-      'ACCOUNT', 0.9, v => !/^(?:\d)\1+$/.test(v), '账号语境');
+    add(/(?:证券账户|证券账号|资金账号|资金账户|股东账户|股东代码|基金账户|期货账户|客户号|客户编号|QQ号?|微信号|微信|WeChat|工号|员工编号|员工号|会员号|会员卡号|学号|社保号|社保卡号|医保卡号|公积金账号)\s{0,4}[:：]?\s{0,4}([A-Za-z0-9][A-Za-z0-9_-]{4,24})/g,
+      'ACCOUNT', 0.9, v => !/^(?:\d)\1+$/.test(v) && !/^[A-Z]+$/.test(v), '账号语境');
     // 驾驶证 / 军官证 / 居住证 / 港澳台居民居住证
-    add(/(?:驾驶证|驾照|军官证|士兵证|居住证|居民居住证)(?:号|号码|编号)?\s*[:：]?\s*([A-Za-z0-9]{8,20})/g, 'IDCARD', 0.88, null, '证件语境');
+    add(/(?:驾驶证|驾照|军官证|士兵证|居住证|居民居住证)(?:号|号码|编号)?\s{0,4}[:：]?\s{0,4}([A-Za-z0-9]{8,20})/g, 'IDCARD', 0.88, null, '证件语境');
     // 出生日期（准标识符：和职务、学历组合就能反推是谁）
-    add(/(?:出生日期|出生年月|生日|出生于|(?<![先学医后新卫考女])生于)\s*[:：]?\s*((?:19|20)\d{2}\s*(?:年|[-\/.])\s*\d{1,2}\s*(?:月|[-\/.])?(?:\s*\d{1,2}\s*日?)?)/g, 'BIRTH', 0.9, null, '出生日期');
+    add(/(?:出生日期|出生年月|生日|出生于|(?<![先学医后新卫考女])生于)\s{0,4}[:：]?\s{0,4}((?:19|20)\d{2}\s*(?:年|[-\/.])\s*\d{1,2}\s*(?:月|[-\/.])?(?:\s*\d{1,2}\s*日?)?)/g, 'BIRTH', 0.9, null, '出生日期');
     add(/((?:19|20)\d{2}\s*年(?:\s*\d{1,2}\s*月)?)(?=出生(?:[，,。；;）)\s]|于|$)|生人|生，)/g, 'BIRTH', 0.88, null, '某年出生');
 
     // 中文大写金额：人民币壹仟贰佰万元整
@@ -2901,9 +2910,9 @@ function luhnOk(d) {
       s => /[拾佰仟万亿]/.test(s) || /人民币|RMB/.test(s), '大写金额');
 
     // 护照 / 港澳台通行证（必须有语境，避免误伤编号）
-    add(/(?:护照|护照号|护照号码)\s*[:：]?\s*([A-Z]{1,2}\d{7,8})/g, 'IDCARD', 0.9, null, '语境');
-    add(/(?:港澳?通行证|往来港澳通行证)(?:号|号码)?\s*[:：]?\s*([CW]\d{8})/g, 'IDCARD', 0.9, null, '语境');
-    add(/(?:台胞证|台湾居民来往大陆通行证)(?:号|号码)?\s*[:：]?\s*(\d{8})/g, 'IDCARD', 0.9, null, '语境');
+    add(/(?:护照|护照号|护照号码)\s{0,4}[:：]?\s{0,4}([A-Z]{1,2}\d{7,8})/g, 'IDCARD', 0.9, null, '语境');
+    add(/(?:港澳?通行证|往来港澳通行证)(?:号|号码)?\s{0,4}[:：]?\s{0,4}([CW]\d{8})/g, 'IDCARD', 0.9, null, '语境');
+    add(/(?:台胞证|台湾居民来往大陆通行证)(?:号|号码)?\s{0,4}[:：]?\s{0,4}(\d{8})/g, 'IDCARD', 0.9, null, '语境');
 
     // 股票代码：必须带交易所后缀，或紧邻"股票代码/证券代码"
     add(/\b(?:00|30|60|68|83|87|92)\d{4}\.(?:SZ|SH|BJ|sz|sh|bj)\b/g, 'TICKER', 0.95, null, '交易所后缀');
@@ -2912,18 +2921,18 @@ function luhnOk(d) {
     // 公司名（股票代码）：蓝鲸新材（688236.SH）——代码前面的就是公司简称
     add(/([一-龥A-Za-z]{2,10})(?=\s*[（(]\s*(?:\d{6}\.(?:SH|SZ|BJ)|\d{4,5}\.HK|[A-Z]{1,5}\.(?:US|N|O))\s*[）)])/g, 'ORG', 0.95,
       v => !/^(?:公司|本公司|发行人|标的|其中|包括|如|例如|对标|可比公司)$/.test(v), '代码前名称');
-    add(/(?:股票代码|证券代码|代码)\s*[:：]?\s*((?:00|30|60|68|83|87|92)\d{4})\b/g, 'TICKER', 0.85, null, '语境');
-    add(/(?:上交所|深交所|北交所|上海证券交易所|深圳证券交易所|A股|A 股|科创板|创业板)\s*[:：]?\s*((?:00|30|60|68|83|87|92)\d{4})(?!\d)/g, 'TICKER', 0.9, null, '交易所');
+    add(/(?:股票代码|证券代码|代码)\s{0,4}[:：]?\s{0,4}((?:00|30|60|68|83|87|92)\d{4})\b/g, 'TICKER', 0.85, null, '语境');
+    add(/(?:上交所|深交所|北交所|上海证券交易所|深圳证券交易所|A股|A 股|科创板|创业板)\s{0,4}[:：]?\s{0,4}((?:00|30|60|68|83|87|92)\d{4})(?!\d)/g, 'TICKER', 0.9, null, '交易所');
 
     // 合同 / 项目编号
-    add(/(?:合同|项目|订单|招标|标书|立项|协议)(?:编号|号|编码|代码)\s*[:：]?\s*([A-Za-z0-9][A-Za-z0-9\-_/]{3,30})/g,
-      'CONTRACT', 0.85, null, '语境');
+    add(/(?:合同|项目|订单|招标|标书|立项|协议)(?:编号|号|编码|代码)\s{0,4}[:：]?\s{0,4}([A-Za-z0-9][A-Za-z0-9\-_/]{3,30})/g,
+      'CONTRACT', 0.85, v => /\d/.test(v) && !/^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}$/.test(v), '语境');
 
     // 发票号
-    add(/发票(?:号|号码|代码)\s*[:：]?\s*(\d{8,20})/g, 'INVOICE', 0.85, null, '语境');
+    add(/发票(?:号|号码|代码)\s{0,4}[:：]?\s{0,4}(\d{8,20})/g, 'INVOICE', 0.85, null, '语境');
 
     // 账号类
-    add(/(?:账号|帐户|账户|卡号|开户行账号)\s*[:：]?\s*(\d[\d\s-]{10,26}\d)/g, 'BANK', 0.9, null, '语境');
+    add(/(?:账号|帐户|账户|卡号|开户行账号)\s{0,4}[:：]?\s{0,4}(\d[\d\s-]{10,26}\d)/g, 'BANK', 0.9, null, '语境');
 
     // 英文实体（国际项目、外资客户）
     add(/\b[A-Z][A-Za-z&.'\- ]{1,32}?(?:Inc\.?|LLC|Ltd\.?|Limited|Corp\.?|Corporation|GmbH|S\.A\.|Pte\.?|Partners|Capital|Holdings|Group|Advisors|Securities)\b/g,
@@ -2936,7 +2945,7 @@ function luhnOk(d) {
     for (const sp of out) {
       if (sp.type !== 'IP' || sp.note !== 'IPv4') continue;
       const pre = text.slice(Math.max(0, sp.start - 12), sp.start);
-      if (/[A-Za-z]$/.test(pre) || /(?:v|V|ver\.?|version|Version|build|Build|版本号?|固件|软件|内核)\s*[:：]?\s*$/.test(pre)) sp._drop = true;
+      if (/[A-Za-z]$/.test(pre) || /(?:v|V|ver\.?|version|Version|build|Build|版本号?|固件|软件|内核)\s{0,4}[:：]?\s{0,4}$/.test(pre)) sp._drop = true;
     }
     for (let i = out.length - 1; i >= 0; i--) if (out[i]._drop) out.splice(i, 1);
     // 地址前缀收紧："总部搬到了南山区…""工厂位于江苏省…"——行政区前面的 2–8 字可能吞进动词短语
@@ -2955,13 +2964,13 @@ function luhnOk(d) {
 
   // 带"语境前缀"的规则实际应只标记分组内容，这里按前缀长度修正
   const PREFIXED = [
-    /^(?:股票代码|证券代码|代码)\s*[:：]?\s*/,
-    /^(?:合同|项目|订单|招标|标书|立项|协议)(?:编号|号|编码|代码)\s*[:：]?\s*/,
-    /^(?:发票)(?:号|号码|代码)\s*[:：]?\s*/,
-    /^(?:账号|帐户|账户|卡号|开户行账号)\s*[:：]?\s*/,
-    /^(?:统一社会信用代码|信用代码|纳税人识别号)\s*[:：]?\s*/,
-    /^(?:护照号码|护照号|护照)\s*[:：]?\s*/,
-    /^(?:港澳?通行证|往来港澳通行证|台胞证|台湾居民来往大陆通行证)(?:号|号码)?\s*[:：]?\s*/
+    /^(?:股票代码|证券代码|代码)\s{0,4}[:：]?\s{0,4}/,
+    /^(?:合同|项目|订单|招标|标书|立项|协议)(?:编号|号|编码|代码)\s{0,4}[:：]?\s{0,4}/,
+    /^(?:发票)(?:号|号码|代码)\s{0,4}[:：]?\s{0,4}/,
+    /^(?:账号|帐户|账户|卡号|开户行账号)\s{0,4}[:：]?\s{0,4}/,
+    /^(?:统一社会信用代码|信用代码|纳税人识别号)\s{0,4}[:：]?\s{0,4}/,
+    /^(?:护照号码|护照号|护照)\s{0,4}[:：]?\s{0,4}/,
+    /^(?:港澳?通行证|往来港澳通行证|台胞证|台湾居民来往大陆通行证)(?:号|号码)?\s{0,4}[:：]?\s{0,4}/
   ];
 
   function refineGrouped(text, spans) {
@@ -3091,6 +3100,60 @@ function luhnOk(d) {
     const par = /^(.*?(?:大学|学院))[\u4e00-\u9fa5]{1,10}(?:学院|研究院|研究生院|中心|分校)$/.exec(t);
     if (par && isPublicOrg(par[1])) return true;
     return false;
+  }
+
+  /* ---- 金融行业分级（JR/T 0171-2020 个人金融信息 C3/C2/C1；企业层面另列）----
+     默认对应关系，最终以机构自己的数据分级制度为准 */
+  const FIN_CLASS_LABEL = { C3: 'C3 鉴别信息', C2: 'C2 身份与金融状况', C1: 'C1 其他个人信息', BIZ: '企业敏感信息' };
+  function finClass(type, note) {
+    note = note || '';
+    if (/^规则:/.test(note)) {
+      if (/薪资/.test(note)) return 'C2';
+      if (/客户号|资金账号|股东账户|投保单号/.test(note)) return 'C2';
+      return 'BIZ';
+    }
+    if (type === 'SECRET') return /CVV|卡片有效期|密码|口令|PIN/i.test(note || '') ? 'C3' : 'BIZ';
+    if (/^(?:BANK|IDCARD|PHONE|ACCOUNT|ADDR)$/.test(type)) return 'C2';
+    if (/^(?:PERSON|EMAIL|BIRTH|DEVICE|PLATE)$/.test(type)) return 'C1';
+    return 'BIZ';
+  }
+
+  /* ---- 行业模板：一键套用识别范围 + 常见内部编号规则（规则都过 unsafeRegex 检查） ---- */
+  const PRESETS = {
+    bank: { label: '银行（对公 / 零售 / 信贷）', opts: { mask_org: true, mask_person: true, mask_money: true, mask_contact: true, mask_equity: true },
+      rules: [
+        ['客户号', '(?:客户号|客户编号|客户代码|核心客户号|ECIF\\s*号?)\\s{0,4}[:：]?\\s{0,4}([A-Z0-9]{6,20})', 'ACCOUNT'],
+        ['借据号/合同号', '(?:借据号|借据编号|贷款合同号|授信合同号|担保合同号)\\s{0,4}[:：]?\\s{0,4}((?=[A-Z-]*\\d)(?!\\d{4}-\\d{1,2}-\\d{1,2})[A-Z0-9][A-Z0-9-]{5,30})', 'CONTRACT'],
+        ['柜员号/工号', '(?:柜员号|柜员编号|员工号|工号)\\s{0,4}[:：]?\\s{0,4}((?=[A-Z]*\\d)[A-Z0-9]{4,12})', 'ACCOUNT'],
+        ['网点/机构号', '(?:网点号|机构号|联行号|支付行号)\\s{0,4}[:：]?\\s{0,4}(\\d{4,14})', 'ACCOUNT']
+      ] },
+    securities: { label: '券商 / 投行 / 投资机构', opts: { mask_org: true, mask_person: true, mask_project: true, mask_money: true, mask_contact: true, mask_equity: true, mask_pct: true },
+      rules: [
+        ['资金账号', '(?:资金账号|资金账户|客户资金账号)\\s{0,4}[:：]?\\s{0,4}(\\d{6,20})', 'ACCOUNT'],
+        ['股东账户', '(?:股东账户|股东代码|证券账户|沪A|深A)\\s{0,4}[:：]?\\s{0,4}([A-Z]?\\d{8,12})', 'ACCOUNT'],
+        ['项目编号', '(?:项目编号|立项编号|内核编号|底稿编号)\\s{0,4}[:：]?\\s{0,4}([A-Z0-9][A-Z0-9-]{3,30})', 'CONTRACT']
+      ] },
+    insurance: { label: '保险（保单 / 理赔）', opts: { mask_org: true, mask_person: true, mask_money: true, mask_contact: true },
+      rules: [
+        ['报案号/赔案号', '(?:报案号|赔案号|理赔号|案件号)\\s{0,4}[:：]?\\s{0,4}([A-Z0-9][A-Z0-9-]{5,30})', 'CASE'],
+        ['投保单号', '(?:投保单号|批单号|批改单号)\\s{0,4}[:：]?\\s{0,4}([A-Z0-9][A-Z0-9-]{5,30})', 'ACCOUNT'],
+        ['代理人工号', '(?:代理人(?:工号|编码|代码)|业务员(?:工号|代码)|执业证号)\\s{0,4}[:：]?\\s{0,4}([A-Z0-9]{5,20})', 'ACCOUNT']
+      ] },
+    enterprise: { label: '制造业 / 传统企业（采购 / 销售 / 人事）', opts: { mask_org: true, mask_person: true, mask_money: true, mask_contact: true },
+      rules: [
+        ['订单/采购单号', '(?:订单号|采购单号|采购订单|PO\\s?(?:No\\.?|号)?|销售订单|SO\\s?(?:No\\.?|号)?)\\s{0,4}[:：#]?\\s{0,4}((?=[A-Z-]*\\d)(?!\\d{4}-\\d{1,2}-\\d{1,2})[A-Z0-9][A-Z0-9-]{4,30})', 'CONTRACT'],
+        ['供应商/客户编码', '(?:供应商编码|供应商代码|客户编码|物料编码)\\s{0,4}[:：]?\\s{0,4}((?=[A-Z-]*\\d)[A-Z0-9][A-Z0-9-]{3,20})', 'CONTRACT'],
+        ['员工工号', '(?:员工工号|工号|员工编号)\\s{0,4}[:：]?\\s{0,4}((?=[A-Z]*\\d)[A-Z0-9]{3,12})', 'ACCOUNT'],
+        ['薪资', '(?:月薪|年薪|基本工资|底薪|税前工资|税后工资|奖金)\\s{0,4}[:：为是]?\\s{0,4}(\\d[\\d,]*(?:\\.\\d+)?)(?=\\s?(?:元|万元|万|千元|千|k|K|w|W))', 'MONEY']
+      ] }
+  };
+  function applyPreset(eng, key) {
+    const p = PRESETS[key];
+    if (!p) throw new Error('没有这个模板');
+    const have = new Set((eng.listRules ? eng.listRules() : []).map(r => r.pattern));
+    let n = 0;
+    for (const [name, pat, type] of p.rules) if (!have.has(pat)) { eng.addRule(p.label.split(/[（ ]/)[0] + '·' + name, pat, type); n++; }
+    return { opts: Object.assign({}, p.opts), rules: n };
   }
 
   /* ---- 表格语义（v2.10）：释义表、键值表、带表头的名单列 ---- */
@@ -3420,7 +3483,7 @@ function luhnOk(d) {
 
     let m;
     // 1) 角色引导
-    const r1 = new RegExp('(?:' + ROLE_CUE + ')\\s*(?:[（(][^）)]{1,8}[）)])?\\s*(?:兼\\s*[A-Za-z]{2,8}\\s*)?\\s*[:：]?\\s*([\\u4e00-\\u9fa5]{2,3})', 'g');
+    const r1 = new RegExp('(?:' + ROLE_CUE + ')\\s*(?:[（(][^）)]{1,8}[）)])?\\s*(?:兼\\s*[A-Za-z]{2,8}\\s*)?\\s{0,4}[:：]?\\s{0,4}([\\u4e00-\\u9fa5]{2,3})', 'g');
     while ((m = r1.exec(text)) !== null) {
       const cand = m[1];
       if (!looksLikeName(cand)) continue;
@@ -3479,7 +3542,7 @@ function luhnOk(d) {
 
     /* ---- v2.0：真实文体里的人名写法（年报董监高、尽调、纪要、邮件） ---- */
     // 7) 强引导 + 名单：独立董事：冯晓光、蒋一帆 / 实际控制人为邓志远 / 分别为：戚家豪（首席科学家）、施雨桐
-    const r7 = new RegExp('(?:' + STRONG_CUE + ')(?:分别为|分别是|包括|依次为|为|是|系|由)?\\s*[:：]?\\s*', 'g');
+    const r7 = new RegExp('(?:' + STRONG_CUE + ')(?:分别为|分别是|包括|依次为|为|是|系|由)?\\s{0,4}[:：]?\\s{0,4}', 'g');
     while ((m = r7.exec(text)) !== null) {
       let pos = m.index + m[0].length, k = 0;
       while (k < 10) {
@@ -3632,7 +3695,7 @@ function luhnOk(d) {
     '董事长', '副董事长', '总经理', '副总经理', '财务总监', '财务负责人', '董秘', '总裁', '副总裁',
     '保荐代表人', '项目协办人', '签字会计师', '签字律师', '经办律师', '经办人', '签字人',
     '联系人', '收件人', '寄件人', '收货人', '抄送', '记录人', '记录', '主持人', '召集人', '参会人员', '参会人', '出席人员',
-    '原告', '被告', '申请人', '被申请人', '第三人', '借款人', '出借人', '担保人', '保证人', '债务人', '债权人', '自然人', '受益人',
+    '原告', '被告', '申请人', '被申请人', '第三人', '借款人', '出借人', '担保人', '保证人', '债务人', '债权人', '自然人', '受益人', '持卡人', '账户名', '户主', '开户人', '付款人', '汇款人', '收款人', '投保人', '被保险人', '被保人', '理赔申请人', '客户姓名', '贷款人', '共同借款人', '抵押人', '质押人',
     '配偶', '之子', '之女', '其妻', '其夫', '老板', '老总', '一把手',
     '负责人', '项目经理', '项目负责人', '合伙人', '分析师', '研究员', '律师', '会计师',
     '分别为', '分别是', '名单如下', '成员为', '成员包括', '成员有',
@@ -3683,10 +3746,10 @@ function luhnOk(d) {
 
   // 内部代号：代号"凤凰" / 项目代号 CRV-2026 / Code Name: Phoenix
   // 用捕获组定位，避免把"代号"这个引导词本身也替换掉
-  const CODENAME_RE = /(?:内部代号|项目代号|代号|Code\s*Name)\s*[:：]?\s*["'「『]?([A-Za-z0-9\-\u4e00-\u9fa5]{2,14})["'」』]?/g;
+  const CODENAME_RE = /(?:内部代号|项目代号|代号|Code\s*Name)\s{0,4}[:：]?\s{0,4}["'「『]?([A-Za-z0-9\-\u4e00-\u9fa5]{2,14})["'」』]?/g;
 
   // 报告编号 / 公告编号：只替换编号本身，别把"公告编号："也吃掉
-  const DOCNO_RE = /(?:报告编号|公告编号|文件编号|文号|编号|No\.?|Ref\.?)\s*[:：]?\s*([A-Za-z0-9][A-Za-z0-9\-_\/]{4,24})/g;
+  const DOCNO_RE = /(?:报告编号|公告编号|文件编号|文号|编号|No\.?|Ref\.?)\s{0,4}[:：]?\s{0,4}([A-Za-z0-9][A-Za-z0-9\-_\/]{4,24})/g;
 
   function detectDocNo(text) {
     const out = [];
@@ -6802,7 +6865,7 @@ function luhnOk(d) {
   }
 
   return {
-    TYPES, createEngine, DEFAULT_OPTS, extractText, maskOfficeFile, writeZip, LEX, deriveAliases, isPublicOrg,
+    TYPES, createEngine, DEFAULT_OPTS, extractText, maskOfficeFile, writeZip, LEX, deriveAliases, isPublicOrg, finClass, FIN_CLASS_LABEL, PRESETS, applyPreset,
     buildRulePack, parseRulePack, applyRulePack,
     // 供测试使用
     _internal: { detectMoney, detectOrgs, detectPersons, detectFinRows, detectTables, resolveOverlaps, scaleAmount, detectLexicon, detectCodename, propagateNamed, detectRegex, detectDocNo, detectOrgList, detectEquity }
@@ -7196,6 +7259,13 @@ function typeCounts(ents) {
   for (const e of ents || []) { const k = e.type + ':' + (e.token || e.text); if (seen[k]) continue; seen[k] = 1; out[e.type] = (out[e.type] || 0) + 1; }
   return out;
 }
+// 按《个人金融信息保护技术规范》JR/T 0171-2020 汇总（去重后的实体数）
+function finCounts(ents) {
+  const seen = {}, out = {};
+  for (const e of ents || []) { const k = e.type + ':' + (e.token || e.text); if (seen[k]) continue; seen[k] = 1; const c = DemaskEngine.finClass(e.type, e.note); out[c] = (out[c] || 0) + 1; }
+  return out;
+}
+function fText(f) { return ['C3', 'C2', 'C1', 'BIZ'].filter(c => f && f[c]).map(c => DemaskEngine.FIN_CLASS_LABEL[c] + ' ' + f[c]).join('、'); }
 async function recordOut(action, payload, extra) {
   if (!STORE) return;
   const r = state.lastResult || {};
@@ -7207,6 +7277,7 @@ async function recordOut(action, payload, extra) {
     c: (extra && extra.chars) || (r.stats ? r.stats.chars : 0),
     e: (extra && extra.entities != null) ? extra.entities : (r.stats ? r.stats.entities : 0),
     k: (extra && extra.types) || typeCounts(state.entities),
+    f: (extra && extra.types) ? {} : finCounts(state.entities),
     pend: (extra && extra.pend != null) ? extra.pend : (state.suggestions || []).length,
     res: (extra && extra.res != null) ? extra.res : (state.residual || []).length,
     h: await sha16(payload),
@@ -7246,18 +7317,18 @@ function renderAudit() {
   }).join('');
 }
 function auditCsv() {
-  const head = ['时间', '项目', '动作', '对象', '字数', '替换处数', '按类型', '待确认', '残留提示', '校验码(SHA-256前16位)', '备注'];
+  const head = ['时间', '项目', '动作', '对象', '字数', '替换处数', '按类型', '金融分级(JR/T 0171)', '待确认', '残留提示', '校验码(SHA-256前16位)', '备注'];
   // 以 = + - @ 开头的字段在 Excel 里会被当成公式执行：前面加单引号
   const q = v => { let x = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(x)) x = "'" + x; return '"' + x.replace(/"/g, '""') + '"'; };
-  const lines = [head.map(q).join(',')].concat(auditRows().map(a => [a.t, a.p, a.a || '脱敏', a.n || '', a.c, a.e, kText(a.k), a.pend || 0, a.res || 0, a.h || '', a.x || ''].map(q).join(',')));
+  const lines = [head.map(q).join(',')].concat(auditRows().map(a => [a.t, a.p, a.a || '脱敏', a.n || '', a.c, a.e, kText(a.k), fText(a.f), a.pend || 0, a.res || 0, a.h || '', a.x || ''].map(q).join(',')));
   return '﻿' + lines.join('\r\n');
 }
 function auditHtml() {
   const rows = auditRows();
-  const tr = rows.map(a => `<tr><td>${esc(new Date(a.t).toLocaleString('zh-CN'))}</td><td>${esc(a.p)}</td><td>${esc(a.a || '脱敏')}</td><td>${esc(a.n || '')}</td><td>${a.e}</td><td>${esc(kText(a.k))}</td><td>${a.pend || 0}</td><td>${a.res || 0}</td><td class="m">${esc(a.h || '')}</td></tr>`).join('');
+  const tr = rows.map(a => `<tr><td>${esc(new Date(a.t).toLocaleString('zh-CN'))}</td><td>${esc(a.p)}</td><td>${esc(a.a || '脱敏')}</td><td>${esc(a.n || '')}</td><td>${a.e}</td><td>${esc(kText(a.k))}</td><td>${esc(fText(a.f))}</td><td>${a.pend || 0}</td><td>${a.res || 0}</td><td class="m">${esc(a.h || '')}</td></tr>`).join('');
   return `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>脱敏记录</title><style>body{font:13px/1.6 -apple-system,"PingFang SC",sans-serif;margin:32px;color:#1d2733}h1{font-size:18px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #d8dee6;padding:5px 8px;text-align:left;vertical-align:top}th{background:#f3f6f9}.m{font-family:ui-monospace,Menlo,monospace;font-size:11.5px}p{color:#5b6775}</style></head><body>
-<h1>脱敏记录</h1><p>导出时间：${esc(new Date().toLocaleString('zh-CN'))}　·　共 ${rows.length} 条　·　本记录只含时间、项目、动作、数量和校验码，不含任何原文或脱敏内容。校验码为发出内容的 SHA-256 前 16 位，可用于核对某一版本是否与记录一致。</p>
-<table><thead><tr><th>时间</th><th>项目</th><th>动作</th><th>对象</th><th>替换</th><th>按类型</th><th>待确认</th><th>残留提示</th><th>校验码</th></tr></thead><tbody>${tr}</tbody></table></body></html>`;
+<h1>脱敏记录</h1><p>导出时间：${esc(new Date().toLocaleString('zh-CN'))}　·　共 ${rows.length} 条　·　本记录只含时间、项目、动作、数量和校验码，不含任何原文或脱敏内容。金融分级按《个人金融信息保护技术规范》（JR/T 0171-2020）默认对应：C3 为鉴别信息，C2 为可识别身份与金融状况的信息，最终以机构自身分级制度为准。校验码为发出内容的 SHA-256 前 16 位，可用于核对某一版本是否与记录一致。</p>
+<table><thead><tr><th>时间</th><th>项目</th><th>动作</th><th>对象</th><th>替换</th><th>按类型</th><th>金融分级</th><th>待确认</th><th>残留提示</th><th>校验码</th></tr></thead><tbody>${tr}</tbody></table></body></html>`;
 }
 function download(name, data, type) {
   const a = document.createElement('a');
@@ -7273,6 +7344,23 @@ $('#btnClearAudit').onclick = () => {
   renderAudit();
   toast('已清空');
 };
+
+/* ---------------- 行业模板 ---------------- */
+(function () {
+  const sel = $('#presetSel');
+  if (!sel) return;
+  sel.innerHTML = Object.keys(DemaskEngine.PRESETS).map(k => `<option value="${k}">${esc(DemaskEngine.PRESETS[k].label)}</option>`).join('');
+  $('#btnPreset').onclick = () => {
+    try {
+      const r = DemaskEngine.applyPreset(eng, sel.value);
+      Object.assign(state.opts, r.opts);
+      document.querySelectorAll('#scopeChips .chip').forEach(c => { if (c.dataset.k in r.opts) c.classList.toggle('on', !!r.opts[c.dataset.k]); });
+      if (typeof renderRules === 'function') renderRules();
+      state.lastInput = ''; runMask(); syncHint();
+      toast('已套用「' + DemaskEngine.PRESETS[sel.value].label + '」' + (r.rules ? '，新增 ' + r.rules + ' 条规则' : '，规则已在项目里'));
+    } catch (e) { toast(e.message || String(e)); }
+  };
+})();
 
 /* ---------------- 规则包 ---------------- */
 $('#btnPackOut').onclick = async () => {

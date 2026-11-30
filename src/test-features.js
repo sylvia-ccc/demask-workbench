@@ -146,6 +146,30 @@ const ok = (c, m) => { if (c) pass++; else { fail++; console.log('✗ ' + m); } 
     ok(new Set(m.entities.map(x => x.token)).size === 1, '简称和全称代号不一致：' + m.masked);
   }
 
+  // ---- v2.11 行业模板 + 金融分级 ----
+  {
+    const cases = {
+      bank: ['客户号：C20240001，持卡人张伟，卡号 6222021234567890123，CVV 123，借据号 JD-2024-0088，柜员号 A1023', /C20240001|张伟|6222021234567890123|JD-2024-0088|A1023/],
+      securities: ['资金账号 31205566，股东账户 A123456789，底稿编号 IB-2025-007', /31205566|A123456789|IB-2025-007/],
+      insurance: ['报案号 RA2025110012，投保单号 TB-88812345，投保人：陈静，被保险人：陈思远，代理人工号 AG100234', /RA2025110012|TB-88812345|陈静|陈思远|AG100234/],
+      enterprise: ['采购订单 PO-2025-00817，供应商编码 SUP0091，员工工号 E1024，月薪 28,000 元', /PO-2025-00817|SUP0091|E1024|28,000/]
+    };
+    for (const k in cases) {
+      const e = E.createEngine(); const r = E.applyPreset(e, k);
+      ok(r.rules > 0 && E.applyPreset(e, k).rules === 0, k + ' 模板重复套用会重复加规则');
+      const m = e.mask(cases[k][0], r.opts);
+      ok(!cases[k][1].test(m.masked), k + ' 模板没脱干净：' + m.masked);
+      ok(e.restore(m.masked) === cases[k][0], k + ' 还原不一致：' + e.restore(m.masked));
+    }
+    ok(E.finClass('SECRET', 'CVV') === 'C3' && E.finClass('SECRET', '中文密码') === 'C3' && E.finClass('SECRET', '平台密钥') === 'BIZ', 'C3 分级不对');
+    ok(E.finClass('BANK') === 'C2' && E.finClass('IDCARD') === 'C2' && E.finClass('PHONE') === 'C2' && E.finClass('PERSON') === 'C1' && E.finClass('ORG') === 'BIZ', 'C2/C1 分级不对');
+    for (const t of ['被保险人于保险期间内因意外伤害身故的', '投保人向保险人如实告知', '付款人于到期日前五个工作日', '付款人任何一方违约的', '被保险人方应当在事故发生后48小时内通知', '持卡人于每月还款日前还款', '付款人高于市场价格的部分', '借款人应在收到发票后30日内付款', '订单号 2020-01-01 起', '工号 ADMIN'])
+      ok(E.createEngine().mask(t, {}).masked === t, '条款被误脱：' + E.createEngine().mask(t, {}).masked);
+    ok(!/于浩淼|张伟/.test(E.createEngine().mask('借款人于浩淼；持卡人张伟，卡号', {}).masked), '金融单据人名漏了');
+    { const e = E.createEngine(); const r = E.applyPreset(e, 'enterprise'); const t = '奖金 3 倍；底薪 2020年调整'; ok(e.mask(t, r.opts).masked === t, '薪资规则误改：' + e.mask(t, r.opts).masked); }
+    ok(E.finClass('ACCOUNT', '规则:银行·柜员号/工号') === 'BIZ' && E.finClass('ACCOUNT', '规则:银行·客户号') === 'C2' && E.finClass('MONEY', '规则:制造业·薪资') === 'C2', '模板规则分级不对');
+  }
+
   // ---- 规则包 ----
   {
     const a = E.createEngine();
