@@ -4,6 +4,7 @@
 
 <p align="center">
 <a href="https://sylvia-ccc.github.io/demask-workbench/?demo=1"><b>▶ 在线看示例（10 秒）</b></a> ·
+<a href="https://demask.workagentpro.com/?demo=1"><b>独立站点（含下载）</b></a> ·
 <a href="https://github.com/sylvia-ccc/demask-workbench/releases/latest"><b>⬇ 下载单文件（不到 400 KB）</b></a> ·
 <a href="https://huggingface.co/spaces/sylviacccyu/demask-workbench">🤗 Hugging Face</a> ·
 <a href="README.en.md">English</a>
